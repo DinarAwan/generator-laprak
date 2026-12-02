@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback, ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { FormData as LaprakFormData, JawabanItem, SoalItem } from '@/lib/types';
 import { getVisibleDaftar, PRE_TEST_SHEET_ID, PRE_TEST_SHEET_IMAGE_ID, PRE_TEST_SHEET_LABEL, showHasilAnalysis } from '@/lib/types';
 import { reportTextLines } from '@/lib/reportText';
@@ -39,7 +40,8 @@ const PAGE_ML = 113.39;  // 3cm  (margin kiri)
 const PAGE_MR = 113.39;  // 3cm  (margin kanan)
 
 // Tinggi area cetak per halaman (ruang yang boleh diisi konten)
-const PRINT_H = A4_PX - PAGE_MT - PAGE_MB; // ≈ 857.93 px
+const PRINT_H = A4_PX - PAGE_MT - PAGE_MB;
+const PAGE_EPSILON = 0.1;
 
 // Selector elemen yang boleh dipindah ke halaman berikutnya
 const BREAKABLE_SEL = [
@@ -105,154 +107,138 @@ function PageSection({
   isRoman = false,
 }: PageSectionProps) {
   const [pagesCount, setPagesCount] = useState(1);
+  const [nearbyPages, setNearbyPages] = useState<Set<number>>(() => new Set([0]));
+  const sectionRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const pushMapRef = useRef<Map<number, number>>(new Map());
-
-  const notify = useCallback(
-    (n: number) => onPagesCalculated(id, n),
-    [id, onPagesCalculated]
-  );
+  const spacingRef = useRef(new Map<number, string>());
+  const contentStyle: CSSProperties = isCover
+    ? { display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: PRINT_H }
+    : { display: 'flow-root' };
 
   useEffect(() => {
-    notify(pagesCount);
-  }, [notify, pagesCount]);
+    onPagesCalculated(id, pagesCount);
+  }, [id, onPagesCalculated, pagesCount]);
 
-  // ── 1. Hitung dorongan (Push) pada elemen terpotong dan terapkan ──────────
-  useEffect(() => {
-    const el = measureRef.current;
-    if (!el) return;
-
-    function measureAndBreak() {
-      requestAnimationFrame(() => {
-        if (!el?.isConnected || !el.offsetWidth) return;
-        const scale = el.getBoundingClientRect().width / el.offsetWidth;
-
-        if (!isCover) {
-          // 1a. Reset margin lama di layer pengukur
-          const breakables = Array.from(el.querySelectorAll<HTMLElement>(BREAKABLE_SEL));
-          breakables.forEach((b) => (b.style.marginTop = ''));
-
-          const containerRect = el.getBoundingClientRect();
-          const newPushMap = new Map<number, number>();
-
-          // 1b. Kalkulasi tabrakan garis halaman
-          breakables.forEach((child, idx) => {
-            const elRect = child.getBoundingClientRect();
-            const elTop = (elRect.top - containerRect.top) / scale;
-            const elH = elRect.height / scale;
-            const elBot = elTop + elH;
-
-            if (elH === 0 || elH > PRINT_H) return;
-
-            const pageIdx = Math.floor(elTop / PRINT_H);
-            const pageBottom = (pageIdx + 1) * PRINT_H;
-
-            if (elBot > pageBottom && elTop < pageBottom) {
-              const spaceLeft = pageBottom - elTop;
-              if (spaceLeft < elH) {
-                const oldMT = parseFloat(window.getComputedStyle(child).marginTop) || 0;
-                const push = oldMT + spaceLeft;
-                child.style.marginTop = `${push}px`;
-                newPushMap.set(idx, push);
-              }
-            }
-          });
-
-          pushMapRef.current = newPushMap;
-
-          // 1c. Sync margin seketika ke lembaran layar yang eksis saat ini
-          const currentSection = document.getElementById(`section-${id}`);
-          if (currentSection) {
-            const slices = Array.from(currentSection.querySelectorAll<HTMLElement>('.visual-slice-content'));
-            slices.forEach((slice) => {
-              const sliceBreakables = Array.from(slice.querySelectorAll<HTMLElement>(BREAKABLE_SEL));
-              sliceBreakables.forEach((b) => (b.style.marginTop = ''));
-              newPushMap.forEach((mt, idx) => {
-                const target = sliceBreakables[idx];
-                if (target) target.style.marginTop = `${mt}px`;
-              });
-            });
-          }
-        }
-
-        // 1d. Kalkulasi halaman berdasar tinggi layer yang sudah terdorong
-        const totalH = el.getBoundingClientRect().height / scale;
-        const n = Math.max(1, Math.ceil(totalH / PRINT_H));
-        setPagesCount((prev) => (prev === n ? prev : n));
+  const applyPageSpacing = useCallback(() => {
+    const slices = sectionRef.current?.querySelectorAll('.visual-slice-content');
+    slices?.forEach((slice) => {
+      slice.querySelectorAll<HTMLElement>(BREAKABLE_SEL).forEach((block, index) => {
+        block.style.paddingTop = spacingRef.current.get(index) ?? '';
       });
-    }
-
-    const ro = new ResizeObserver(measureAndBreak);
-    ro.observe(el);
-
-    const mo = new MutationObserver(measureAndBreak);
-    mo.observe(el, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ['src'],
     });
+  }, []);
 
-    const imgs = el.querySelectorAll<HTMLImageElement>('img');
-    imgs.forEach((img) => {
-      if (!img.complete) {
-        img.addEventListener('load', measureAndBreak, { once: true });
-      }
-    });
+  // Apply the measured spacing when a page enters the render window.
+  useLayoutEffect(applyPageSpacing);
 
-    measureAndBreak();
-    return () => {
-      ro.disconnect();
-      mo.disconnect();
-    };
-  }, [isCover, id]);
-
-  // ── 2. Sync Effect (Agresif): Tetapkan margin ke DOM tiap kali React Render ─
-  // Penting agar lembar baru yang di-render langsung punya push yang sama
   useEffect(() => {
-    if (isCover || pushMapRef.current.size === 0) return;
-    const currentSection = document.getElementById(`section-${id}`);
-    if (currentSection) {
-      const slices = Array.from(currentSection.querySelectorAll<HTMLElement>('.visual-slice-content'));
-      slices.forEach((slice) => {
-        const sliceBreakables = Array.from(slice.querySelectorAll<HTMLElement>(BREAKABLE_SEL));
-        pushMapRef.current.forEach((mt, idx) => {
-          const target = sliceBreakables[idx];
-          if (target) {
-            if (target.style.marginTop !== `${mt}px`) {
-              target.style.marginTop = `${mt}px`;
-            }
+    const measure = measureRef.current;
+    if (!measure) return;
+    let frame: number | null = null;
+
+    const paginate = () => {
+      frame = null;
+      if (!measure.offsetWidth) return;
+
+      const spacing = new Map<number, string>();
+      if (!isCover) {
+        const blocks = measure.querySelectorAll<HTMLElement>(BREAKABLE_SEL);
+        blocks.forEach((block) => { block.style.paddingTop = ''; });
+        const origin = measure.getBoundingClientRect().top;
+
+        blocks.forEach((block, index) => {
+          const rect = block.getBoundingClientRect();
+          // A long caption can span pages while its image still fits on one.
+          const bounds = rect.height > PRINT_H && block.matches('.figure-block')
+            ? block.querySelector('img')?.getBoundingClientRect()
+            : rect;
+          if (!bounds || !bounds.height || bounds.height > PRINT_H) return;
+
+          const top = bounds.top - origin;
+          const pageEnd = (Math.floor((top + PAGE_EPSILON) / PRINT_H) + 1) * PRINT_H;
+          if (top + bounds.height > pageEnd + PAGE_EPSILON) {
+            // Padding keeps its full height even inside blocks with collapsing margins.
+            const amount = `${pageEnd - top + PAGE_EPSILON}px`;
+            block.style.paddingTop = amount;
+            spacing.set(index, amount);
           }
         });
+      }
+
+      spacingRef.current = spacing;
+      applyPageSpacing();
+      const height = measure.getBoundingClientRect().height;
+      setPagesCount(Math.max(1, Math.ceil((height - PAGE_EPSILON) / PRINT_H)));
+    };
+
+    const schedule = () => {
+      if (frame === null) frame = requestAnimationFrame(paginate);
+    };
+    const resize = new ResizeObserver(schedule);
+    resize.observe(measure);
+    const mutation = new MutationObserver(schedule);
+    mutation.observe(measure, {
+      childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src'],
+    });
+    // Load events from newly inserted and replaced images reach the measuring layer.
+    measure.addEventListener('load', schedule, true);
+    measure.addEventListener('error', schedule, true);
+    schedule();
+    return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      resize.disconnect();
+      mutation.disconnect();
+      measure.removeEventListener('load', schedule, true);
+      measure.removeEventListener('error', schedule, true);
+    };
+  }, [isCover, applyPageSpacing]);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || pagesCount === 1) return;
+
+    const observer = new IntersectionObserver((entries) => {
+      setNearbyPages((previous) => {
+        const next = new Set(previous);
+        for (const entry of entries) {
+          const index = Number((entry.target as HTMLElement).dataset.canvasPage);
+          if (entry.isIntersecting) next.add(index);
+          else next.delete(index);
+        }
+        return next.size === previous.size && [...next].every((index) => previous.has(index)) ? previous : next;
       });
-    }
-  });
+    }, { root: section.closest('.dashboard-desk'), rootMargin: '800px 0px' });
+
+    section.querySelectorAll('[data-canvas-page]').forEach((page) => observer.observe(page));
+    return () => observer.disconnect();
+  }, [pagesCount]);
 
   return (
     <>
       {/* ── SCREEN: Tumpukan lembaran kertas A4 ── */}
       <div
         id={`section-${id}`}
+        ref={sectionRef}
         data-start-page={startPage}
         data-is-roman={isRoman}
         data-content-height={PRINT_H}
         className="page-container relative print:hidden flex flex-col gap-[16px]"
-        style={{ width: '210mm' }}
       >
-        {/* Layer ukur (invisible) */}
+        {/* The measuring layer uses unscaled A4 coordinates and cannot extend the scroll area. */}
         <div
+          aria-hidden="true"
           style={{
             position: 'absolute',
             top: 0,
-            left: `${PAGE_ML}px`,
-            right: `${PAGE_MR}px`,
+            left: 0,
+            width: 0,
+            height: 0,
+            overflow: 'hidden',
             visibility: 'hidden',
             pointerEvents: 'none',
-            zIndex: -50,
           }}
         >
-          <div ref={measureRef} data-report-measure style={{ width: '100%', boxSizing: 'border-box' }}>
+          <div ref={measureRef} data-report-measure style={{ ...contentStyle, width: `calc(210mm - ${PAGE_ML + PAGE_MR}px)` }}>
             {children}
           </div>
         </div>
@@ -265,52 +251,36 @@ function PageSection({
           return (
             <div
               key={`paper-${i}`}
+              data-canvas-page={i}
               className="relative bg-white shrink-0"
               style={{
-                width: '210mm',
-                height: `${A4_PX}px`,
+                height: `calc(${A4_PX}px * var(--report-preview-scale))`,
                 boxShadow: '0 4px 24px rgba(0,0,0,0.13), 0 1px 4px rgba(0,0,0,0.08)',
                 borderRadius: '2px',
-                overflow: 'hidden',
+                overflow: 'clip',
               }}
             >
-              {/* Margin atas (masker putih) */}
-              <div
-                style={{
-                  position: 'absolute', top: 0, left: 0, right: 0,
-                  height: `${PAGE_MT}px`, background: 'white', zIndex: 10,
-                }}
-              />
-
-              {/* Margin bawah (masker putih) */}
-              <div
-                style={{
-                  position: 'absolute', bottom: 0, left: 0, right: 0,
-                  height: `${PAGE_MB}px`, background: 'white', zIndex: 10,
-                }}
-              />
-
-              {/* Konten digeser ke atas sesuai nomor halaman */}
-              <div
-                style={{
-                  position: 'absolute',
-                  top: `${PAGE_MT - clipTop}px`,
-                  left: `${PAGE_ML}px`,
-                  right: `${PAGE_MR}px`,
-                }}
-              >
-                <div className={!isCover ? "visual-slice-content" : ""} style={isCover ? { display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: `${PRINT_H}px` } : {}}>
-                  {children}
-                </div>
-              </div>
-
-              {/* Nomor halaman */}
-              {!hidePageNumber && (
-                <div
-                  className="absolute text-[11pt] font-semibold text-black pointer-events-none"
-                  style={{ bottom: `${PAGE_MB / 2}px`, right: `${PAGE_MR}px`, zIndex: 20 }}
-                >
-                  {isRoman ? toRoman(pageNum) : pageNum}
+              {(pagesCount === 1 || nearbyPages.has(i)) && (
+                <div className="absolute top-0 left-0" style={{
+                  width: '210mm',
+                  height: A4_PX,
+                  transform: 'scale(var(--report-preview-scale))',
+                  transformOrigin: 'top left',
+                }}>
+                  <div className="absolute overflow-hidden" style={{
+                    top: PAGE_MT, left: PAGE_ML, right: PAGE_MR, height: PRINT_H,
+                  }}>
+                    <div className="relative visual-slice-content" style={{ ...contentStyle, top: -clipTop }}>
+                      {children}
+                    </div>
+                  </div>
+                  {!hidePageNumber && (
+                    <div className="absolute text-[11pt] font-semibold text-black pointer-events-none" style={{
+                      bottom: PAGE_MB / 2, right: PAGE_MR,
+                    }}>
+                      {isRoman ? toRoman(pageNum) : pageNum}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -723,8 +693,8 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
                           if (item.tipe === 'image' && item.url) {
                             const imageNo = postListImageNumbers.get(item.id) || itemIndex + 1;
                             return (
-                              <div key={item.id} id={`pos-img-${index}-${itemIndex}`} className="my-3">
-                                <div className="text-center figure-block">
+                              <div key={item.id} className="my-3">
+                                <div id={`pos-img-${index}-${itemIndex}`} className="text-center figure-block">
                                   <img src={item.url} alt={`Gambar 3.${imageNo}`} className="mx-auto max-w-[90%] max-h-[600px] object-contain border border-gray-300" />
                                   <p className="text-[10pt] font-semibold italic mt-2 text-center">
                                     Gambar 3.{imageNo} {item.judul ? capitalizeEachWord(item.judul) : ''}

@@ -132,7 +132,7 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
     };
 
     const getPageNumber = (id: string): string => {
-      const el = document.querySelector(`[data-report-measure] [id="${id}"]`);
+      const el = document.querySelector<HTMLElement>(`[data-report-measure] [id="${id}"]`);
       const measure = el?.closest<HTMLElement>('[data-report-measure]');
       const section = measure?.closest<HTMLElement>('.page-container');
       if (!el || !measure?.offsetWidth || !section) return '';
@@ -141,10 +141,8 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
       const contentHeight = Number(section.dataset.contentHeight);
       if (!startPage || !contentHeight) return '';
 
-      const elRect = el.getBoundingClientRect();
-      const measureRect = measure.getBoundingClientRect();
-      const scale = measureRect.width / measure.offsetWidth;
-      const relativeTop = (elRect.top - measureRect.top) / scale;
+      const pageSpacing = parseFloat(el.style.paddingTop) || 0;
+      const relativeTop = el.getBoundingClientRect().top - measure.getBoundingClientRect().top + pageSpacing;
       const pageOffset = Math.floor(Math.max(0, relativeTop) / contentHeight);
       const isRoman = section.getAttribute('data-is-roman') === 'true';
       const num = startPage + pageOffset;

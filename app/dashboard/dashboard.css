@@ -5,6 +5,12 @@
 }
 
 @media screen {
+  .dashboard .a4-wrapper {
+    --report-preview-scale: 0.65;
+    width: calc(210mm * var(--report-preview-scale));
+    transform: none;
+  }
+
   .dashboard[data-theme="dark"] {
     background-color: #09090b;
     color-scheme: dark;
