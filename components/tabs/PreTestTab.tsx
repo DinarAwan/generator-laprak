@@ -5,15 +5,17 @@ import type { PreTestSheet, SoalItem } from '@/lib/types';
 import { createEmptySoal, PRE_TEST_SHEET_LABEL } from '@/lib/types';
 import { Plus, Trash2, ImagePlus } from 'lucide-react';
 import { ReportTextInput, ReportTextarea } from '@/components/ReportTextField';
+import { AiButton } from '@/components/ReportAiControls';
 
 interface PreTestTabProps {
   data: SoalItem[];
   onChange: (data: SoalItem[]) => void;
   sheet?: PreTestSheet;
   onSheetChange: (sheet: PreTestSheet) => void;
+  ai?: { ready: boolean; generate: () => void };
 }
 
-export default function PreTestTab({ data, onChange, sheet, onSheetChange }: PreTestTabProps) {
+export default function PreTestTab({ data, onChange, sheet, onSheetChange, ai }: PreTestTabProps) {
   const sheetData = sheet ?? { file: null, url: '', judul: '' };
   const [sheetError, setSheetError] = useState('');
   const updateSoal = (index: number, field: keyof SoalItem, value: string | File | null) => {
@@ -77,12 +79,74 @@ export default function PreTestTab({ data, onChange, sheet, onSheetChange }: Pre
     onChange(updated);
   };
 
+  const sheetEditor = (
+    <section aria-labelledby="pre-test-sheet-editor" className="space-y-3 rounded-xl border border-gray-100 bg-gray-50 p-4">
+      <h4 id="pre-test-sheet-editor" className="text-sm font-semibold text-gray-700">
+        {PRE_TEST_SHEET_LABEL} {!ai && <span className="font-normal text-gray-500">(opsional)</span>}
+      </h4>
+      <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-600 hover:border-emerald-400">
+        <ImagePlus className="h-4 w-4" aria-hidden="true" />
+        {sheetData.file?.name || 'Pilih gambar lembar Pre-Test'}
+        <input
+          type="file"
+          aria-label="Gambar lembar Pre-Test"
+          accept="image/png,image/jpeg,image/gif,image/bmp,image/x-ms-bmp,.png,.jpg,.jpeg,.gif,.bmp"
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file) return;
+            if (!/^image\/(?:png|jpe?g|gif|(?:x-ms-)?bmp)$/i.test(file.type) && !/\.(?:png|jpe?g|gif|bmp)$/i.test(file.name)) {
+              setSheetError('Gunakan gambar PNG, JPEG, GIF, atau BMP.');
+              return;
+            }
+            setSheetError('');
+            onSheetChange({ ...sheetData, file, url: URL.createObjectURL(file) });
+          }}
+        />
+      </label>
+      {sheetError && <p role="alert" className="text-xs text-red-600">{sheetError}</p>}
+      {sheetData.url && (
+        <div className="flex items-start gap-2">
+          {/* The image is an object URL created by the file picker. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={sheetData.url} alt="Pratinjau lembar Pre-Test" className="max-h-32 max-w-full rounded-lg border border-gray-200 object-contain" />
+          <button
+            type="button"
+            onClick={() => {
+              setSheetError('');
+              onSheetChange({ ...sheetData, file: null, url: '' });
+            }}
+            className="shrink-0 rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+            aria-label="Hapus gambar lembar Pre-Test"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+      <label className="block text-xs font-medium text-gray-600">
+        Judul Gambar
+        <ReportTextInput
+          value={sheetData.judul}
+          onValueChange={(judul) => onSheetChange({ ...sheetData, judul })}
+          placeholder="Tulis judul gambar lembar Pre-Test..."
+          className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+        />
+      </label>
+    </section>
+  );
+
   return (
     <div className="space-y-5">
-      <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-        <span className="w-7 h-7 bg-emerald-100 text-emerald-700 rounded-lg flex items-center justify-center text-sm font-bold">2</span>
-        Pre-Test
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+          <span className="w-7 h-7 bg-emerald-100 text-emerald-700 rounded-lg flex items-center justify-center text-sm font-bold">2</span>
+          Pre-Test
+        </h3>
+        {ai && <AiButton onClick={ai.generate} disabled={!ai.ready || !sheetData.file}>Buat soal dan jawaban</AiButton>}
+      </div>
+
+      {ai && sheetEditor}
 
       <div className="space-y-6">
         {data.map((soal, index) => (
@@ -261,60 +325,7 @@ export default function PreTestTab({ data, onChange, sheet, onSheetChange }: Pre
         Tambah Soal
       </button>
 
-      <section aria-labelledby="pre-test-sheet-editor" className="space-y-3 rounded-xl border border-gray-100 bg-gray-50 p-4">
-        <h4 id="pre-test-sheet-editor" className="text-sm font-semibold text-gray-700">
-          {PRE_TEST_SHEET_LABEL} <span className="font-normal text-gray-500">(opsional)</span>
-        </h4>
-        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-600 hover:border-emerald-400">
-          <ImagePlus className="h-4 w-4" aria-hidden="true" />
-          {sheetData.file?.name || 'Pilih gambar lembar Pre-Test'}
-          <input
-            type="file"
-            aria-label="Gambar lembar Pre-Test"
-            accept="image/png,image/jpeg,image/gif,image/bmp,image/x-ms-bmp,.png,.jpg,.jpeg,.gif,.bmp"
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              if (!file) return;
-              if (!/^image\/(?:png|jpe?g|gif|(?:x-ms-)?bmp)$/i.test(file.type) && !/\.(?:png|jpe?g|gif|bmp)$/i.test(file.name)) {
-                setSheetError('Gunakan gambar PNG, JPEG, GIF, atau BMP.');
-                return;
-              }
-              setSheetError('');
-              onSheetChange({ ...sheetData, file, url: URL.createObjectURL(file) });
-            }}
-          />
-        </label>
-        {sheetError && <p role="alert" className="text-xs text-red-600">{sheetError}</p>}
-        {sheetData.url && (
-          <div className="flex items-start gap-2">
-            {/* The image is an object URL created by the file picker. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={sheetData.url} alt="Pratinjau lembar Pre-Test" className="max-h-32 max-w-full rounded-lg border border-gray-200 object-contain" />
-            <button
-              type="button"
-              onClick={() => {
-                setSheetError('');
-                onSheetChange({ ...sheetData, file: null, url: '' });
-              }}
-              className="shrink-0 rounded-lg p-1.5 text-red-600 hover:bg-red-50"
-              aria-label="Hapus gambar lembar Pre-Test"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-        <label className="block text-xs font-medium text-gray-600">
-          Judul Gambar
-          <ReportTextInput
-            value={sheetData.judul}
-            onValueChange={(judul) => onSheetChange({ ...sheetData, judul })}
-            placeholder="Tulis judul gambar lembar Pre-Test..."
-            className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-emerald-500"
-          />
-        </label>
-      </section>
+      {!ai && sheetEditor}
     </div>
   );
 }

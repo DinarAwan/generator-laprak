@@ -1,18 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
 import LiveCanvas from '@/components/LiveCanvas';
 import FormPanel from '@/components/FormPanel';
 import PaymentModal from '@/components/PaymentModal';
+import { AiModuleMenu, GeminiKeyMenu } from '@/components/ReportAiControls';
+import type { GeminiKeyMenuHandle } from '@/components/ReportAiControls';
 import { createInitialFormData } from '@/lib/types';
 import type { FormData as LaprakFormData } from '@/lib/types';
 import { useDashboardTheme } from '@/lib/dashboardTheme';
-import { Download, LogOut, Crown, FileText, Loader2, Moon, Sun } from 'lucide-react';
+import { Download, LogOut, Crown, FileText, Loader2, Moon, PenLine, Sparkles, Sun } from 'lucide-react';
 import { exportToWord } from '@/lib/exportToWord';
 import Image from 'next/image';
 import './dashboard.css';
+
+const MODE_TRANSITION_MS = 680;
+const MODE_SWITCH_MS = 190;
 
 export default function DashboardPage() {
   const { user, profile, loading, signOut } = useAuth();
@@ -23,6 +28,30 @@ export default function DashboardPage() {
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [hasEdited, setHasEdited] = useState(false);
   const [hasEditedName, setHasEditedName] = useState(false);
+  const [aiMode, setAiMode] = useState(false);
+  const [modeTransition, setModeTransition] = useState<'ai' | 'manual' | null>(null);
+  const [credential, setCredential] = useState<{ userId: string; key: string } | null>(null);
+  const [moduleSelection, setModuleSelection] = useState<{ userId: string; file: File } | null>(null);
+  const keyMenu = useRef<GeminiKeyMenuHandle>(null);
+
+  useEffect(() => {
+    if (!modeTransition) return;
+    const switchMode = window.setTimeout(() => setAiMode(modeTransition === 'ai'), MODE_SWITCH_MS);
+    const finish = window.setTimeout(() => setModeTransition(null), MODE_TRANSITION_MS);
+    return () => {
+      window.clearTimeout(switchMode);
+      window.clearTimeout(finish);
+    };
+  }, [modeTransition]);
+
+  function toggleMode() {
+    if (modeTransition) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setAiMode((current) => !current);
+      return;
+    }
+    setModeTransition(aiMode ? 'manual' : 'ai');
+  }
 
   // Redirect if not logged in
   useEffect(() => {
@@ -95,11 +124,13 @@ export default function DashboardPage() {
   }
 
   if (!user) return null;
+  const aiKey = credential?.userId === user.id ? credential.key : '';
+  const aiModule = moduleSelection?.userId === user.id ? moduleSelection.file : null;
 
   return (
     <div data-theme={theme} className="dashboard h-screen flex flex-col overflow-hidden bg-gray-100">
       {/* Top Bar */}
-      <header className="dashboard-chrome h-14 dashboard-surface border-b border-gray-200 flex items-center justify-between gap-2 px-3 sm:px-5 shrink-0 no-print z-10">
+      <header className="dashboard-chrome dashboard-surface flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-2 py-2 sm:h-14 sm:flex-nowrap sm:px-5 sm:py-0 no-print z-10">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <div className="w-8 h-8 shrink-0 items-center justify-center">
             <Image
@@ -119,7 +150,31 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:shrink-0 sm:flex-nowrap sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+            {aiMode && <AiModuleMenu
+              file={aiModule}
+              onChange={(file) => setModuleSelection(file ? { userId: user.id, file } : null)}
+            />}
+            {aiMode && <GeminiKeyMenu
+              ref={keyMenu}
+              hasKey={Boolean(aiKey)}
+              onConfigure={(key) => setCredential(key ? { userId: user.id, key } : null)}
+            />}
+            <button
+              type="button"
+              role="switch"
+              aria-label="Mode AI"
+              aria-checked={aiMode}
+              aria-disabled={Boolean(modeTransition)}
+              onClick={toggleMode}
+              className="inline-flex gap-0.5 rounded-full border border-gray-200 bg-gray-100 p-0.5 text-xs font-semibold text-gray-600 focus-visible:outline-blue-500"
+            >
+              <span className={`rounded-full px-2 py-1 ${aiMode ? '' : 'dashboard-surface text-gray-900 shadow-sm'}`}>Manual</span>
+              <span className={`rounded-full px-2 py-1 ${aiMode ? 'bg-purple-100 text-purple-700' : ''}`}>AI</span>
+            </button>
+          </div>
+
           <button
             type="button"
             role="switch"
@@ -170,7 +225,7 @@ export default function DashboardPage() {
               <p className="text-[10px] text-gray-400">{profile?.nim}</p>
             </div>
             <button
-              onClick={signOut}
+              onClick={() => { setCredential(null); setModuleSelection(null); void signOut(); }}
               className="p-2 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
               title="Logout"
             >
@@ -200,7 +255,19 @@ export default function DashboardPage() {
             </p>
           )}
           <div className="min-h-0 flex-1">
-            <FormPanel data={formData} onChange={updateFormData} />
+            <FormPanel
+              key={user.id}
+              data={formData}
+              onChange={updateFormData}
+              aiMode={aiMode}
+              aiKey={aiKey}
+              aiModule={aiModule}
+              onChangeAiKey={() => keyMenu.current?.changeKey()}
+              updateDraft={(update) => {
+                setDraft(update);
+                setHasEdited(true);
+              }}
+            />
           </div>
         </div>
       </div>
@@ -210,6 +277,21 @@ export default function DashboardPage() {
         isOpen={showPaymentModal}
         onClose={() => setShowPaymentModal(false)}
       />
+      {modeTransition && (
+        <div
+          aria-hidden="true"
+          data-mode={modeTransition}
+          className="dashboard-mode-transition no-print"
+          style={{ animationDuration: `${MODE_TRANSITION_MS}ms` }}
+        >
+          <div className="dashboard-mode-transition-label">
+            <span className="dashboard-mode-transition-icon">
+              {modeTransition === 'ai' ? <Sparkles /> : <PenLine />}
+            </span>
+            <span>{modeTransition === 'ai' ? 'Mode AI' : 'Mode Manual'}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

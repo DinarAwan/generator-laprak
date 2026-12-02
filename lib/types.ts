@@ -181,6 +181,66 @@ export function createEmptyScreenshot(): ScreenshotItem {
   };
 }
 
+export function getPostAnswerItems(soal: SoalItem): JawabanItem[] {
+  if (soal.jawaban_items && soal.jawaban_items.length > 0) {
+    return soal.jawaban_items;
+  }
+
+  if ((!soal.tipe || soal.tipe === 'image') && soal.list_gambar && soal.list_gambar.length > 0) {
+    return soal.list_gambar.map((gbr) => ({
+      id: gbr.id,
+      tipe: 'image',
+      file: gbr.file,
+      url: gbr.url,
+      code: '',
+      table_data: [['Header 1', 'Header 2'], ['Data 1', 'Data 2']],
+      judul: gbr.nama,
+      penjelasan: gbr.penjelasan,
+    }));
+  }
+
+  if ((!soal.tipe || soal.tipe === 'image') && (soal.gambar_url || soal.gambar)) {
+    return [{
+      id: soal.id,
+      tipe: 'image',
+      file: soal.gambar,
+      url: soal.gambar_url,
+      code: '',
+      table_data: [['Header 1', 'Header 2'], ['Data 1', 'Data 2']],
+      judul: soal.judul_gambar,
+      penjelasan: '',
+    }];
+  }
+
+  if (soal.tipe === 'code' && soal.code) {
+    return [{
+      id: soal.id,
+      tipe: 'code',
+      file: null,
+      url: '',
+      code: soal.code,
+      table_data: [['Header 1', 'Header 2'], ['Data 1', 'Data 2']],
+      judul: soal.judul_gambar,
+      penjelasan: '',
+    }];
+  }
+
+  if (soal.tipe === 'table' && soal.table_data) {
+    return [{
+      id: soal.id,
+      tipe: 'table',
+      file: null,
+      url: '',
+      code: '',
+      table_data: soal.table_data,
+      judul: soal.judul_gambar,
+      penjelasan: '',
+    }];
+  }
+
+  return soal.jawaban_items || [];
+}
+
 export function createInitialFormData(nama: string, nim: string): FormData {
   return {
     cover: {

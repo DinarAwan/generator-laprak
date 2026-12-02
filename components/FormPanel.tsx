@@ -8,11 +8,18 @@ import HasilTab from '@/components/tabs/HasilTab';
 import PostTestTab from '@/components/tabs/PostTestTab';
 import DaftarTab from '@/components/tabs/DaftarTab';
 import FeedbackTab from '@/components/tabs/FeedbackTab';
+import { useReportAi } from '@/lib/useReportAi';
+import type { UpdateReport } from '@/lib/useReportAi';
 import { BookOpen, FlaskConical, BarChart3, ClipboardCheck, LayoutList, MessageSquareText } from 'lucide-react';
 
 interface FormPanelProps {
   data: LaprakFormData;
   onChange: (data: LaprakFormData) => void;
+  aiMode: boolean;
+  aiKey: string;
+  aiModule: File | null;
+  onChangeAiKey: () => void;
+  updateDraft: UpdateReport;
 }
 
 const tabs = [
@@ -44,8 +51,10 @@ const tabInactiveColors: Record<string, string> = {
   rose: 'hover:bg-rose-50/50 hover:text-rose-600',
 };
 
-export default function FormPanel({ data, onChange }: FormPanelProps) {
+export default function FormPanel({ data, onChange, aiMode, aiKey, aiModule, onChangeAiKey, updateDraft }: FormPanelProps) {
   const [activeTab, setActiveTab] = useState<TabId>('cover');
+  const [feedbackNote, setFeedbackNote] = useState('');
+  const ai = useReportAi(aiMode, aiKey, aiModule, data, updateDraft);
 
   return (
     <div className="h-full flex flex-col">
@@ -71,6 +80,21 @@ export default function FormPanel({ data, onChange }: FormPanelProps) {
         })}
       </div>
 
+      {aiMode && (ai.hasKey || ai.paused) && ai.status && (
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-gray-200 bg-purple-50 px-4 py-2">
+          <p role={ai.status.error ? 'alert' : 'status'} className={`max-h-24 overflow-y-auto text-xs ${ai.status.error ? 'text-red-600' : 'text-gray-700'}`}>
+            {ai.status.text}
+          </p>
+          {ai.busy && <button type="button" onClick={ai.cancel} className="shrink-0 text-xs font-semibold text-purple-700 underline">Batalkan proses</button>}
+          {ai.paused && !ai.busy && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={onChangeAiKey} className="rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100">{ai.hasKey ? 'Ganti API key' : 'Masukkan API key'}</button>
+              <button type="button" onClick={() => ai.resume(feedbackNote)} disabled={!ai.hasKey} className="rounded-md bg-purple-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-purple-700 disabled:opacity-50">Lanjutkan proses</button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Tab Content */}
       <div className="flex-1 overflow-y-auto p-5">
         {activeTab === 'cover' && (
@@ -91,12 +115,19 @@ export default function FormPanel({ data, onChange }: FormPanelProps) {
             onChange={(preTest) => onChange({ ...data, preTest })}
             sheet={data.preTestSheet}
             onSheetChange={(preTestSheet) => onChange({ ...data, preTestSheet })}
+            ai={aiMode ? { ready: ai.hasKey && !ai.busy, generate: ai.generatePreTest } : undefined}
           />
         )}
         {activeTab === 'hasil' && (
           <HasilTab
             data={data.hasil}
             onChange={(hasil) => onChange({ ...data, hasil })}
+            ai={aiMode ? {
+              hasKey: ai.hasKey,
+              busy: ai.busy,
+              hasModule: Boolean(aiModule),
+              generate: ai.generateHasil,
+            } : undefined}
           />
         )}
         {activeTab === 'posttest' && (
@@ -105,12 +136,20 @@ export default function FormPanel({ data, onChange }: FormPanelProps) {
             onIntroChange={(text) => onChange({ ...data, postTestIntro: text })}
             data={data.postTest}
             onChange={(postTest) => onChange({ ...data, postTest })}
+            ai={aiMode ? { ready: ai.hasKey && !ai.busy, generate: ai.generatePostTest } : undefined}
           />
         )}
         {activeTab === 'feedback' && (
           <FeedbackTab
             value={data.feedback ?? ''}
             onChange={(feedback) => onChange({ ...data, feedback })}
+            ai={aiMode ? {
+              ready: ai.hasKey && !ai.busy && ai.hasFeedbackSource(feedbackNote),
+              busy: ai.busy,
+              note: feedbackNote,
+              onNoteChange: setFeedbackNote,
+              generate: () => ai.generateFeedback(feedbackNote),
+            } : undefined}
           />
         )}
       </div>

@@ -1,6 +1,9 @@
 'use client';
 
 import { ReportTextInput, ReportTextarea } from '@/components/ReportTextField';
+import { AiButton, AiImagePicker } from '@/components/ReportAiControls';
+import { REPORT_IMAGE_ACCEPT, toReportImage } from '@/lib/reportAi';
+import { useState } from 'react';
 
 import type { HasilData, ScreenshotItem } from '@/lib/types';
 import { createEmptyScreenshot, showHasilAnalysis } from '@/lib/types';
@@ -9,9 +12,24 @@ import { Plus, Trash2, ImagePlus } from 'lucide-react';
 interface HasilTabProps {
   data: HasilData;
   onChange: (data: HasilData) => void;
+  ai?: {
+    hasKey: boolean;
+    busy: boolean;
+    hasModule: boolean;
+    generate: (imageId?: string) => void;
+  };
 }
 
-export default function HasilTab({ data, onChange }: HasilTabProps) {
+export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
+  const [invalidScreenshotId, setInvalidScreenshotId] = useState<string | null>(null);
+  const aiPrerequisite = ai?.busy ? 'AI sedang memproses laporan.'
+    : !ai?.hasKey ? 'Masukkan API key Gemini lewat tombol di header.'
+    : !ai.hasModule ? 'Pilih modul PDF lewat tombol di header.'
+    : '';
+  const images = data.screenshots.filter((item) => item.tipe === 'image' && item.file);
+  const hasEmptyFields = !data.alat_bahan.trim() || !data.langkah_kerja.trim() ||
+    images.some((item) => !item.penjelasan_bawah.trim());
+  const batchHint = aiPrerequisite || (hasEmptyFields ? '' : 'Alat dan Bahan, Langkah Kerja, dan penjelasan gambar sudah terisi.');
   const updateField = <K extends keyof HasilData>(field: K, value: HasilData[K]) => {
     onChange({ ...data, [field]: value });
   };
@@ -32,6 +50,14 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
 
   const addScreenshot = () => {
     onChange({ ...data, screenshots: [...data.screenshots, createEmptyScreenshot()] });
+  };
+
+  const addAiImages = (files: File[]) => {
+    const first = data.screenshots[0];
+    const hasBlankPlaceholder = data.screenshots.length === 1 && first.tipe === 'image' &&
+      !first.file && !first.url && !first.judul && !first.penjelasan_atas && !first.penjelasan_bawah;
+    const added = files.map((file) => ({ ...createEmptyScreenshot(), file, url: URL.createObjectURL(file) }));
+    onChange({ ...data, screenshots: hasBlankPlaceholder ? added : [...data.screenshots, ...added] });
   };
 
   const removeScreenshot = (index: number) => {
@@ -81,10 +107,14 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
 
   return (
     <div className="space-y-5">
-      <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-        <span className="w-7 h-7 bg-amber-100 text-amber-700 rounded-lg flex items-center justify-center text-sm font-bold">3</span>
-        Hasil Praktikum
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+          <span className="w-7 h-7 bg-amber-100 text-amber-700 rounded-lg flex items-center justify-center text-sm font-bold">3</span>
+          Hasil Praktikum
+        </h3>
+        {ai && <AiButton onClick={() => ai.generate()} disabled={Boolean(batchHint)}>Isi semua penjelasan kosong</AiButton>}
+      </div>
+      {ai && <p className="text-xs text-gray-600">{batchHint || 'AI juga mengisi Alat dan Bahan serta Langkah Kerja dari modul jika kolomnya masih kosong.'}</p>}
 
       <div className="space-y-4">
         <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 mb-6">
@@ -129,9 +159,9 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
         <hr className="border-gray-100" />
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-3">
+          <h4 className="text-sm font-medium text-gray-700 mb-3">
             Screenshot Implementasi
-          </label>
+          </h4>
 
           <div className="space-y-4">
             {data.screenshots.map((ss, index) => (
@@ -202,14 +232,22 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
                       </span>
                       <input
                         type="file"
-                        accept="image/*"
-                        className="hidden"
+                        aria-label={`Screenshot Implementasi ${index + 1}`}
+                        accept={ai ? REPORT_IMAGE_ACCEPT : 'image/*'}
+                        className="sr-only"
                         onChange={(e) => {
-                          const file = e.target.files?.[0] || null;
-                          if (file) updateScreenshot(index, 'file', file);
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          const image = ai ? toReportImage(file) : file;
+                          setInvalidScreenshotId(image ? null : ss.id);
+                          if (image) updateScreenshot(index, 'file', image);
                         }}
                       />
                     </label>
+                    {ai && invalidScreenshotId === ss.id && (
+                      <p role="alert" className="mt-1 text-xs text-red-600">Unggah screenshot PNG atau JPEG di kartu ini.</p>
+                    )}
                     {ss.url && (
                       <img
                         src={ss.url}
@@ -288,6 +326,12 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
                   <label className="block text-xs font-medium text-gray-500 mb-1">
                     Penjelasan Setelah {ss.tipe === 'table' ? 'Tabel' : ss.tipe === 'image' ? 'Gambar' : 'Kode'} <span className="text-gray-400">(opsional)</span>
                   </label>
+                  {ai && ss.tipe === 'image' && (
+                    <div className="mb-2 space-y-1">
+                      <AiButton onClick={() => ai.generate(ss.id)} disabled={Boolean(aiPrerequisite) || !ss.file}>Jelaskan gambar ini</AiButton>
+                      {!ss.file && <p className="text-xs text-gray-600">Unggah screenshot pada kartu ini.</p>}
+                    </div>
+                  )}
                   <ReportTextarea
                     value={ss.penjelasan_bawah || ''}
                     onValueChange={(value) => updateScreenshot(index, 'penjelasan_bawah', value)}
@@ -307,6 +351,7 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
             <Plus className="w-4 h-4" />
             Tambah Screenshot
           </button>
+          {ai && <div className="mt-3"><AiImagePicker onFiles={addAiImages} /></div>}
         </div>
 
         <hr className="border-gray-100" />

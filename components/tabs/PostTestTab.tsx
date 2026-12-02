@@ -1,9 +1,11 @@
 'use client';
 
 import { ReportTextInput, ReportTextarea } from '@/components/ReportTextField';
+import { AiButton, AiImagePicker } from '@/components/ReportAiControls';
+import { REPORT_IMAGE_ACCEPT } from '@/lib/reportAi';
 
 import type { JawabanItem, SoalItem } from '@/lib/types';
-import { createEmptyJawabanItem, createEmptySoal } from '@/lib/types';
+import { createEmptyJawabanItem, createEmptySoal, getPostAnswerItems } from '@/lib/types';
 import { FileCode2, ImagePlus, Plus, Table2, Trash2 } from 'lucide-react';
 
 interface PostTestTabProps {
@@ -11,71 +13,14 @@ interface PostTestTabProps {
   onIntroChange: (text: string) => void;
   data: SoalItem[];
   onChange: (data: SoalItem[]) => void;
+  ai?: { ready: boolean; generate: (questionId?: string, imageId?: string) => void };
 }
 
 type AnswerType = JawabanItem['tipe'];
 
-function legacyJawabanItems(soal: SoalItem): JawabanItem[] {
-  if (soal.jawaban_items && soal.jawaban_items.length > 0) {
-    return soal.jawaban_items;
-  }
-
-  if ((!soal.tipe || soal.tipe === 'image') && soal.list_gambar && soal.list_gambar.length > 0) {
-    return soal.list_gambar.map((gbr) => ({
-      id: gbr.id,
-      tipe: 'image',
-      file: gbr.file,
-      url: gbr.url,
-      code: '',
-      table_data: [['Header 1', 'Header 2'], ['Data 1', 'Data 2']],
-      judul: gbr.nama,
-      penjelasan: gbr.penjelasan,
-    }));
-  }
-
-  if ((!soal.tipe || soal.tipe === 'image') && (soal.gambar_url || soal.gambar)) {
-    return [{
-      id: soal.id,
-      tipe: 'image',
-      file: soal.gambar,
-      url: soal.gambar_url,
-      code: '',
-      table_data: [['Header 1', 'Header 2'], ['Data 1', 'Data 2']],
-      judul: soal.judul_gambar,
-      penjelasan: '',
-    }];
-  }
-
-  if (soal.tipe === 'code' && soal.code) {
-    return [{
-      id: soal.id,
-      tipe: 'code',
-      file: null,
-      url: '',
-      code: soal.code,
-      table_data: [['Header 1', 'Header 2'], ['Data 1', 'Data 2']],
-      judul: soal.judul_gambar,
-      penjelasan: '',
-    }];
-  }
-
-  if (soal.tipe === 'table' && soal.table_data) {
-    return [{
-      id: soal.id,
-      tipe: 'table',
-      file: null,
-      url: '',
-      code: '',
-      table_data: soal.table_data,
-      judul: soal.judul_gambar,
-      penjelasan: '',
-    }];
-  }
-
-  return soal.jawaban_items || [];
-}
-
-export default function PostTestTab({ intro, onIntroChange, data, onChange }: PostTestTabProps) {
+export default function PostTestTab({ intro, onIntroChange, data, onChange, ai }: PostTestTabProps) {
+  const hasPendingImages = data.some((soal) => soal.pertanyaan.trim() &&
+    getPostAnswerItems(soal).some((item) => item.tipe === 'image' && item.file && !item.penjelasan.trim()));
   const updateSoal = (index: number, field: keyof SoalItem, value: string | File | null | JawabanItem[]) => {
     const updated = [...data];
     updated[index] = { ...updated[index], [field]: value };
@@ -94,12 +39,12 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
   };
 
   const addJawabanItem = (soalIndex: number, tipe: AnswerType) => {
-    const items = legacyJawabanItems(data[soalIndex]);
+    const items = getPostAnswerItems(data[soalIndex]);
     setJawabanItems(soalIndex, [...items, createEmptyJawabanItem(tipe)]);
   };
 
   const removeJawabanItem = (soalIndex: number, itemIndex: number) => {
-    const items = legacyJawabanItems(data[soalIndex]).filter((_, i) => i !== itemIndex);
+    const items = getPostAnswerItems(data[soalIndex]).filter((_, i) => i !== itemIndex);
     setJawabanItems(soalIndex, items);
   };
 
@@ -109,7 +54,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
     field: keyof JawabanItem,
     value: string | File | null | string[][],
   ) => {
-    const items = legacyJawabanItems(data[soalIndex]).map((item) => ({ ...item }));
+    const items = getPostAnswerItems(data[soalIndex]).map((item) => ({ ...item }));
 
     if (field === 'file' && value instanceof File) {
       items[itemIndex] = {
@@ -125,7 +70,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
   };
 
   const updateTableCell = (soalIndex: number, itemIndex: number, rowIndex: number, colIndex: number, value: string) => {
-    const items = legacyJawabanItems(data[soalIndex]).map((item) => ({ ...item }));
+    const items = getPostAnswerItems(data[soalIndex]).map((item) => ({ ...item }));
     const table = items[itemIndex].table_data || [['', ''], ['', '']];
     items[itemIndex].table_data = table.map((row, rI) =>
       rI === rowIndex ? row.map((cell, cI) => (cI === colIndex ? value : cell)) : row,
@@ -134,7 +79,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
   };
 
   const addTableRow = (soalIndex: number, itemIndex: number) => {
-    const items = legacyJawabanItems(data[soalIndex]).map((item) => ({ ...item }));
+    const items = getPostAnswerItems(data[soalIndex]).map((item) => ({ ...item }));
     const table = items[itemIndex].table_data || [['', ''], ['', '']];
     const cols = table[0]?.length || 2;
     items[itemIndex].table_data = [...table, Array(cols).fill('')];
@@ -142,14 +87,14 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
   };
 
   const addTableCol = (soalIndex: number, itemIndex: number) => {
-    const items = legacyJawabanItems(data[soalIndex]).map((item) => ({ ...item }));
+    const items = getPostAnswerItems(data[soalIndex]).map((item) => ({ ...item }));
     const table = items[itemIndex].table_data || [['', ''], ['', '']];
     items[itemIndex].table_data = table.map((row) => [...row, '']);
     setJawabanItems(soalIndex, items);
   };
 
   const removeTableRow = (soalIndex: number, itemIndex: number, rowIndex: number) => {
-    const items = legacyJawabanItems(data[soalIndex]).map((item) => ({ ...item }));
+    const items = getPostAnswerItems(data[soalIndex]).map((item) => ({ ...item }));
     const table = items[itemIndex].table_data || [];
     if (table.length <= 1) return;
     items[itemIndex].table_data = table.filter((_, i) => i !== rowIndex);
@@ -157,7 +102,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
   };
 
   const removeTableCol = (soalIndex: number, itemIndex: number) => {
-    const items = legacyJawabanItems(data[soalIndex]).map((item) => ({ ...item }));
+    const items = getPostAnswerItems(data[soalIndex]).map((item) => ({ ...item }));
     const table = items[itemIndex].table_data || [];
     if (!table[0] || table[0].length <= 1) return;
     items[itemIndex].table_data = table.map((row) => row.slice(0, -1));
@@ -202,7 +147,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
               )}
               <input
                 type="file"
-                accept="image/*"
+                accept={ai ? REPORT_IMAGE_ACCEPT : 'image/*'}
                 className="hidden"
                 onChange={(event) => {
                   const file = event.target.files?.[0] || null;
@@ -224,6 +169,13 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
 
           <div>
             <label className="block text-[10px] font-medium text-gray-500 mb-1">Penjelasan Gambar</label>
+            {ai && item.file && (
+              <div className="mb-2">
+                <AiButton onClick={() => ai.generate(data[soalIndex].id, item.id)} disabled={!ai.ready || !data[soalIndex].pertanyaan.trim()}>
+                  Jelaskan gambar ini
+                </AiButton>
+              </div>
+            )}
             <ReportTextarea
               value={item.penjelasan}
               onValueChange={(value) => updateJawabanItem(soalIndex, itemIndex, 'penjelasan', value)}
@@ -310,10 +262,13 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
 
   return (
     <div className="space-y-5">
-      <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-        <span className="w-7 h-7 bg-purple-100 text-purple-700 rounded-lg flex items-center justify-center text-sm font-bold">4</span>
-        Post-Test
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+          <span className="w-7 h-7 bg-purple-100 text-purple-700 rounded-lg flex items-center justify-center text-sm font-bold">4</span>
+          Post-Test
+        </h3>
+        {ai && <AiButton onClick={() => ai.generate()} disabled={!ai.ready || !hasPendingImages}>Isi semua penjelasan kosong</AiButton>}
+      </div>
 
       <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
         <label className="block text-xs font-medium text-gray-500 mb-1">
@@ -330,7 +285,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
 
       <div className="space-y-6">
         {data.map((soal, index) => {
-          const jawabanItems = legacyJawabanItems(soal);
+          const jawabanItems = getPostAnswerItems(soal);
 
           return (
             <div key={soal.id} className="bg-gray-50 rounded-xl p-4 border border-gray-100 space-y-3 relative group">
@@ -394,6 +349,10 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
                     Tambah Tabel
                   </button>
                 </div>
+                {ai && <AiImagePicker onFiles={(files) => setJawabanItems(index, [
+                  ...jawabanItems,
+                  ...files.map((file) => ({ ...createEmptyJawabanItem('image'), file, url: URL.createObjectURL(file) })),
+                ])} />}
               </div>
 
               <div>
