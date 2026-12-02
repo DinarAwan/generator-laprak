@@ -1,5 +1,7 @@
 'use client';
 
+import { ReportTextarea } from '@/components/ReportTextField';
+
 interface FeedbackTabProps {
   value: string;
   onChange: (text: string) => void;
@@ -17,9 +19,9 @@ export default function FeedbackTab({ value, onChange }: FeedbackTabProps) {
         <label className="block text-xs font-medium text-gray-500 mb-1">
           Feedback Praktikum <span className="text-gray-400">(satu paragraf, bisa dikosongkan)</span>
         </label>
-        <textarea
+        <ReportTextarea
           value={value ?? ''}
-          onChange={(e) => onChange(e.target.value)}
+          onValueChange={(value) => onChange(value)}
           placeholder="Tuliskan kesan, pesan, atau masukan untuk praktikum ini..."
           rows={6}
           className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all outline-none text-sm resize-y"

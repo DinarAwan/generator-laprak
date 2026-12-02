@@ -18,6 +18,9 @@ import {
 } from "docx";
 import { saveAs } from "file-saver";
 import type { DaftarItem, FormData, JawabanItem, SoalItem } from "./types";
+import { getVisibleDaftar, PRE_TEST_SHEET_LABEL, showHasilAnalysis } from "./types";
+import { reportTextLines } from "./reportText";
+import { formatCoverSchedule } from "./coverSchedule";
 
 type DocxImageType = "jpg" | "png" | "gif" | "bmp";
 type DocxImage = { data: Uint8Array; type: DocxImageType; width?: number; height?: number };
@@ -98,7 +101,7 @@ function imageTypeFromMime(mime: string): DocxImageType | null {
   if (mime === "image/jpeg" || mime === "image/jpg") return "jpg";
   if (mime === "image/png") return "png";
   if (mime === "image/gif") return "gif";
-  if (mime === "image/bmp") return "bmp";
+  if (mime === "image/bmp" || mime === "image/x-ms-bmp") return "bmp";
   return null;
 }
 
@@ -148,19 +151,21 @@ function fitImageSize(width: number, height: number, maxWidth: number, maxHeight
   };
 }
 
+async function readDocxImage(blob: Blob, fileName: string): Promise<DocxImage | null> {
+  const type = imageTypeFromMime(blob.type) || imageTypeFromUrl(fileName);
+  if (!type) return null;
+
+  const arrayBuffer = await blob.arrayBuffer();
+  const dimensions = await getBlobDimensions(blob);
+  return { data: new Uint8Array(arrayBuffer), type, ...(dimensions || {}) };
+}
+
 async function fetchImageAsBuffer(url: string): Promise<DocxImage | null> {
   try {
     if (!url) return null;
 
     const response = await fetch(url);
-    const blob = await response.blob();
-    const type = imageTypeFromMime(blob.type) || imageTypeFromUrl(url);
-
-    if (!type) return null;
-
-    const arrayBuffer = await blob.arrayBuffer();
-    const dimensions = await getBlobDimensions(blob);
-    return { data: new Uint8Array(arrayBuffer), type, ...(dimensions || {}) };
+    return await readDocxImage(await response.blob(), url);
   } catch (error) {
     console.error("Gagal memuat gambar:", error);
     return null;
@@ -175,22 +180,25 @@ function textParagraph(text: string, options: IParagraphOptions = {}): Paragraph
   });
 }
 
-function textParagraphs(text: string, options: IParagraphOptions = {}): Paragraph[] {
-  if (!text) return [];
-
-  return text.split("\n").map((line) =>
-    textParagraph(line.trim() ? line : " ", {
+function reportParagraphs(
+  lines: ReturnType<typeof reportTextLines>,
+  options: IParagraphOptions = {},
+): Paragraph[] {
+  return lines.map(({ text, bullet, spaceBefore }) =>
+    textParagraph(text, {
       ...options,
-      spacing: options.spacing ?? { after: 120 },
+      alignment: options.alignment ?? AlignmentType.JUSTIFIED,
+      spacing: { before: spaceBefore ? 90 : 0, after: 0 },
+      ...(bullet ? {
+        bullet: { level: 0 },
+        indent: { left: Number(options.indent?.left ?? 0) + 360, hanging: 360 },
+      } : {}),
     }),
   );
 }
 
 function justifiedParagraphs(text: string, options: IParagraphOptions = {}): Paragraph[] {
-  return textParagraphs(text, {
-    ...options,
-    alignment: options.alignment ?? AlignmentType.JUSTIFIED,
-  });
+  return reportParagraphs(reportTextLines(text), options);
 }
 
 function indentedJustifiedParagraphs(text: string, left: number): Paragraph[] {
@@ -235,6 +243,15 @@ function numberedParagraph(
   });
 }
 
+function questionParagraphs(number: string, text: string): Paragraph[] {
+  const lines = reportTextLines(text);
+  const firstLine = lines[0]?.bullet ? undefined : lines.shift();
+  return [
+    numberedParagraph(number, firstLine?.text ?? "", { spacing: { before: 200, after: 0 } }),
+    ...reportParagraphs(lines, { indent: { left: LIST_CONTENT_LEFT } }),
+  ];
+}
+
 function caption(text: string): Paragraph {
   return new Paragraph({
     alignment: AlignmentType.CENTER,
@@ -243,7 +260,7 @@ function caption(text: string): Paragraph {
   });
 }
 
-function imageParagraph(image: DocxImage, maxWidth = 450, maxHeight = 520, indentLeft = 0): Paragraph {
+function imageParagraph(image: DocxImage, maxWidth = 450, maxHeight = 520, indentLeft = 0, keepNext = false): Paragraph {
   const size = fitImageSize(image.width || maxWidth, image.height || maxHeight, maxWidth, maxHeight);
   const options: IImageOptions = {
     data: image.data,
@@ -254,6 +271,7 @@ function imageParagraph(image: DocxImage, maxWidth = 450, maxHeight = 520, inden
   return new Paragraph({
     alignment: AlignmentType.CENTER,
     indent: indentLeft ? { left: indentLeft } : undefined,
+    keepNext,
     spacing: { before: 160, after: 80 },
     children: [new ImageRun(options)],
   });
@@ -375,7 +393,7 @@ function pushFigure(
   indentLeft = 0,
 ): void {
   if (!image) return;
-  children.push(imageParagraph(image, 450, 520, indentLeft), caption(captionText));
+  children.push(imageParagraph(image, 450, 520, indentLeft, true), caption(captionText));
 }
 
 function pushCode(children: DocumentChild[], code: string, captionText: string, indentLeft = 0): void {
@@ -389,9 +407,16 @@ function pushTable(children: DocumentChild[], rows: string[][], captionText: str
 }
 
 export async function exportToWord(data: FormData) {
-  const { cover, preTest, hasil, postTest, daftars } = data;
+  const { cover, preTest, preTestSheet, hasil, postTest } = data;
+  const daftars = getVisibleDaftar(data);
 
   const logo = await fetchImageAsBuffer("/uad.png");
+  let sheetImage: DocxImage | null = null;
+  if (preTestSheet?.file) {
+    sheetImage = await readDocxImage(preTestSheet.file, preTestSheet.file.name);
+  } else if (preTestSheet?.url) {
+    sheetImage = await fetchImageAsBuffer(preTestSheet.url);
+  }
   const preTestImages = await Promise.all(
     preTest.map((soal) =>
       (!soal.tipe || soal.tipe === "image") && soal.gambar_url
@@ -440,7 +465,7 @@ export async function exportToWord(data: FormData) {
       spacing: { after: 900 },
       children: [
         new TextRun({
-          text: cover.hari_tanggal || "Hari Tanggal dan Sesi Praktikum",
+          text: formatCoverSchedule(cover),
           bold: true,
           size: 28,
         }),
@@ -503,15 +528,13 @@ export async function exportToWord(data: FormData) {
   }
 
   children.push(heading("I. Pre Test", true));
-  children.push(...justifiedParagraphs(data.preTestIntro));
 
   let preImageCount = 0;
   preTest.forEach((soal, index) => {
-    const letter = String.fromCharCode(65 + index);
-    children.push(numberedParagraph(`${letter}.`, soal.pertanyaan || `Pertanyaan ${index + 1}`));
-    children.push(numberedParagraph("1.", "Jawaban", { left: 1080, tab: 1080, spacing: { after: 120 } }));
+    children.push(...questionParagraphs(`${index + 1}.`, soal.pertanyaan || `Pertanyaan ${index + 1}`));
+    children.push(textParagraph("Jawab :", { indent: { left: ANSWER_CONTENT_LEFT }, spacing: { before: 60, after: 90 } }));
 
-    if ((!soal.tipe || soal.tipe === "image") && preTestImages[index]) {
+    if ((!soal.tipe || soal.tipe === "image") && soal.gambar_url) {
       preImageCount += 1;
       pushFigure(
         children,
@@ -531,6 +554,17 @@ export async function exportToWord(data: FormData) {
 
     children.push(...indentedJustifiedParagraphs(soal.analisis, ANSWER_CONTENT_LEFT));
   });
+
+  if (sheetImage) {
+    children.push(new Paragraph({
+      indent: { left: LIST_CONTENT_LEFT },
+      keepNext: true,
+      spacing: { before: 240, after: 120 },
+      children: [new TextRun({ text: PRE_TEST_SHEET_LABEL, bold: true })],
+    }));
+    const title = preTestSheet?.judul.trim() || PRE_TEST_SHEET_LABEL;
+    pushFigure(children, sheetImage, `Gambar 1.${preImageCount + 1} ${title}`);
+  }
 
   children.push(heading("II. Hasil Praktikum", true));
   children.push(...justifiedParagraphs(hasil.intro));
@@ -563,8 +597,10 @@ export async function exportToWord(data: FormData) {
     children.push(...indentedJustifiedParagraphs(item.penjelasan_bawah, LIST_CONTENT_LEFT));
   });
 
-  children.push(numberedParagraph("D.", "Analisis Hasil:", { bold: true }));
-  children.push(...indentedJustifiedParagraphs(hasil.analisis_hasil || "-", LIST_CONTENT_LEFT));
+  if (showHasilAnalysis(hasil)) {
+    children.push(numberedParagraph("D.", "Analisis Hasil (Ulasan) :", { bold: true }));
+    children.push(...indentedJustifiedParagraphs(hasil.analisis_hasil, LIST_CONTENT_LEFT));
+  }
 
   children.push(heading("III. Post Test", true));
   children.push(...justifiedParagraphs(data.postTestIntro));
@@ -574,7 +610,7 @@ export async function exportToWord(data: FormData) {
   let postTableCount = 0;
   postTest.forEach((soal, index) => {
     const letter = String.fromCharCode(65 + index);
-    children.push(numberedParagraph(`${letter}.`, soal.pertanyaan || `Pertanyaan ${index + 1}`));
+    children.push(...questionParagraphs(`${letter}.`, soal.pertanyaan || `Pertanyaan ${index + 1}`));
     children.push(numberedParagraph("Jawaban", " : ", { left: 1080, tab: 1080, spacing: { after: 120 } }));
 
     getPostJawabanItems(soal).forEach((item) => {

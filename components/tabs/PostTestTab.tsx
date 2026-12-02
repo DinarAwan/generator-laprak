@@ -1,5 +1,7 @@
 'use client';
 
+import { ReportTextInput, ReportTextarea } from '@/components/ReportTextField';
+
 import type { JawabanItem, SoalItem } from '@/lib/types';
 import { createEmptyJawabanItem, createEmptySoal } from '@/lib/types';
 import { FileCode2, ImagePlus, Plus, Table2, Trash2 } from 'lucide-react';
@@ -211,10 +213,9 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
 
             <div className="flex-1">
               <label className="block text-[10px] font-medium text-gray-500 mb-1">Judul Gambar</label>
-              <input
-                type="text"
+              <ReportTextInput
                 value={item.judul}
-                onChange={(event) => updateJawabanItem(soalIndex, itemIndex, 'judul', event.target.value)}
+                onValueChange={(value) => updateJawabanItem(soalIndex, itemIndex, 'judul', value)}
                 placeholder="cth: Tampilan Login"
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all outline-none text-xs"
               />
@@ -223,9 +224,9 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
 
           <div>
             <label className="block text-[10px] font-medium text-gray-500 mb-1">Penjelasan Gambar</label>
-            <textarea
+            <ReportTextarea
               value={item.penjelasan}
-              onChange={(event) => updateJawabanItem(soalIndex, itemIndex, 'penjelasan', event.target.value)}
+              onValueChange={(value) => updateJawabanItem(soalIndex, itemIndex, 'penjelasan', value)}
               placeholder="Tuliskan penjelasan gambar dengan lebih lengkap di sini..."
               rows={5}
               className="w-full min-h-32 px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all outline-none text-sm resize-y"
@@ -238,10 +239,9 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
         <div className="space-y-3">
           <div>
             <label className="block text-[10px] font-medium text-gray-500 mb-1">Judul Kode</label>
-            <input
-              type="text"
+            <ReportTextInput
               value={item.judul}
-              onChange={(event) => updateJawabanItem(soalIndex, itemIndex, 'judul', event.target.value)}
+              onValueChange={(value) => updateJawabanItem(soalIndex, itemIndex, 'judul', value)}
               placeholder="cth: Program Login"
               className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all outline-none text-xs"
             />
@@ -260,10 +260,9 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
         <div className="space-y-3">
           <div>
             <label className="block text-[10px] font-medium text-gray-500 mb-1">Judul Tabel</label>
-            <input
-              type="text"
+            <ReportTextInput
               value={item.judul}
-              onChange={(event) => updateJawabanItem(soalIndex, itemIndex, 'judul', event.target.value)}
+              onValueChange={(value) => updateJawabanItem(soalIndex, itemIndex, 'judul', value)}
               placeholder="cth: Hasil Pengujian"
               className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all outline-none text-xs"
             />
@@ -276,10 +275,9 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
                   <tr key={rowIndex}>
                     {row.map((cell, colIndex) => (
                       <td key={colIndex} className="p-1 min-w-[100px]">
-                        <input
-                          type="text"
+                        <ReportTextInput
                           value={cell}
-                          onChange={(event) => updateTableCell(soalIndex, itemIndex, rowIndex, colIndex, event.target.value)}
+                          onValueChange={(value) => updateTableCell(soalIndex, itemIndex, rowIndex, colIndex, value)}
                           className={`w-full px-2 py-1.5 border border-transparent hover:border-gray-300 focus:border-purple-500 rounded transition-all outline-none ${
                             rowIndex === 0 ? 'font-bold bg-white' : 'bg-transparent'
                           }`}
@@ -321,10 +319,10 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
         <label className="block text-xs font-medium text-gray-500 mb-1">
           Teks Pengantar <span className="text-gray-400">(Bisa dikosongkan)</span>
         </label>
-        <textarea
+        <ReportTextarea
           value={intro}
-          onChange={(event) => onIntroChange(event.target.value)}
-          placeholder="Teks sebelum list pertanyaan..."
+          onValueChange={onIntroChange}
+          placeholder="Tulis teks pengantar Post-Test..."
           rows={2}
           className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all outline-none text-sm resize-none"
         />
@@ -351,9 +349,9 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
 
               <div>
                 <label className="block text-xs font-medium text-gray-500 mb-1">Pertanyaan</label>
-                <textarea
+                <ReportTextarea
                   value={soal.pertanyaan}
-                  onChange={(event) => updateSoal(index, 'pertanyaan', event.target.value)}
+                  onValueChange={(value) => updateSoal(index, 'pertanyaan', value)}
                   placeholder="Tuliskan pertanyaan post-test..."
                   rows={3}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all outline-none text-sm resize-none"
@@ -361,32 +359,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
               </div>
 
               <div className="pt-2 border-t border-gray-100 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <label className="block text-xs font-semibold text-gray-600">Jawaban</label>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      onClick={() => addJawabanItem(index, 'image')}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-semibold transition-colors"
-                    >
-                      <ImagePlus className="w-3.5 h-3.5" />
-                      Gambar
-                    </button>
-                    <button
-                      onClick={() => addJawabanItem(index, 'code')}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-semibold transition-colors"
-                    >
-                      <FileCode2 className="w-3.5 h-3.5" />
-                      Source Code
-                    </button>
-                    <button
-                      onClick={() => addJawabanItem(index, 'table')}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-semibold transition-colors"
-                    >
-                      <Table2 className="w-3.5 h-3.5" />
-                      Tabel
-                    </button>
-                  </div>
-                </div>
+                <label className="block text-xs font-semibold text-gray-600">Jawaban</label>
 
                 {jawabanItems.length === 0 ? (
                   <p className="text-xs text-gray-400 italic border border-dashed border-gray-200 rounded-xl p-4 text-center bg-white">
@@ -397,15 +370,39 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
                     {jawabanItems.map((item, itemIndex) => renderJawabanItem(index, item, itemIndex))}
                   </div>
                 )}
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => addJawabanItem(index, 'image')}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-semibold transition-colors"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    Tambah Gambar
+                  </button>
+                  <button
+                    onClick={() => addJawabanItem(index, 'code')}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-semibold transition-colors"
+                  >
+                    <FileCode2 className="w-3.5 h-3.5" />
+                    Tambah Source Code
+                  </button>
+                  <button
+                    onClick={() => addJawabanItem(index, 'table')}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-semibold transition-colors"
+                  >
+                    <Table2 className="w-3.5 h-3.5" />
+                    Tambah Tabel
+                  </button>
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-gray-500 mb-1">
                   Analisis <span className="text-gray-400">(opsional)</span>
                 </label>
-                <textarea
+                <ReportTextarea
                   value={soal.analisis}
-                  onChange={(event) => updateSoal(index, 'analisis', event.target.value)}
+                  onValueChange={(value) => updateSoal(index, 'analisis', value)}
                   placeholder="Tuliskan analisis jawaban..."
                   rows={3}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all outline-none text-sm resize-y"

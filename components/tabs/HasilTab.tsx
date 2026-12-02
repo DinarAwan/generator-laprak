@@ -1,7 +1,9 @@
 'use client';
 
+import { ReportTextInput, ReportTextarea } from '@/components/ReportTextField';
+
 import type { HasilData, ScreenshotItem } from '@/lib/types';
-import { createEmptyScreenshot } from '@/lib/types';
+import { createEmptyScreenshot, showHasilAnalysis } from '@/lib/types';
 import { Plus, Trash2, ImagePlus } from 'lucide-react';
 
 interface HasilTabProps {
@@ -10,7 +12,7 @@ interface HasilTabProps {
 }
 
 export default function HasilTab({ data, onChange }: HasilTabProps) {
-  const updateField = (field: keyof HasilData, value: string) => {
+  const updateField = <K extends keyof HasilData>(field: K, value: HasilData[K]) => {
     onChange({ ...data, [field]: value });
   };
 
@@ -89,10 +91,10 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
           <label className="block text-xs font-medium text-gray-500 mb-1">
             Teks Pengantar <span className="text-gray-400">(Bisa dikosongkan)</span>
           </label>
-          <textarea
+          <ReportTextarea
             value={data.intro}
-            onChange={(e) => updateField('intro', e.target.value)}
-            placeholder="Teks sebelum list hasil praktikum..."
+            onValueChange={(value) => updateField('intro', value)}
+            placeholder="Tulis teks pengantar Hasil Praktikum..."
             rows={2}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-none"
           />
@@ -102,9 +104,9 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
           <label className="block text-sm font-medium text-gray-700 mb-1.5">
             Alat dan Bahan
           </label>
-          <textarea
+          <ReportTextarea
             value={data.alat_bahan}
-            onChange={(e) => updateField('alat_bahan', e.target.value)}
+            onValueChange={(value) => updateField('alat_bahan', value)}
             placeholder="Tuliskan alat dan bahan yang digunakan..."
             rows={4}
             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-none"
@@ -115,9 +117,9 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
           <label className="block text-sm font-medium text-gray-700 mb-1.5">
             Langkah Kerja
           </label>
-          <textarea
+          <ReportTextarea
             value={data.langkah_kerja}
-            onChange={(e) => updateField('langkah_kerja', e.target.value)}
+            onValueChange={(value) => updateField('langkah_kerja', value)}
             placeholder="Tuliskan langkah kerja praktikum..."
             rows={5}
             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-none"
@@ -179,9 +181,9 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
                   <label className="block text-xs font-medium text-gray-500 mb-1">
                     Penjelasan Sebelum {ss.tipe === 'table' ? 'Tabel' : ss.tipe === 'image' ? 'Gambar' : 'Kode'} <span className="text-gray-400">(opsional)</span>
                   </label>
-                  <textarea
+                  <ReportTextarea
                     value={ss.penjelasan_atas || ''}
-                    onChange={(e) => updateScreenshot(index, 'penjelasan_atas', e.target.value)}
+                    onValueChange={(value) => updateScreenshot(index, 'penjelasan_atas', value)}
                     placeholder="Contoh: Berikut adalah contoh antarmuka dari program login..."
                     rows={2}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-none"
@@ -228,10 +230,9 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
                             <tr key={rI}>
                               {row.map((cell, cI) => (
                                 <td key={cI} className="p-1 min-w-[100px] relative">
-                                  <input
-                                    type="text"
+                                  <ReportTextInput
                                     value={cell}
-                                    onChange={(e) => updateTableCell(index, rI, cI, e.target.value)}
+                                    onValueChange={(value) => updateTableCell(index, rI, cI, value)}
                                     className={`w-full px-2 py-1.5 border border-transparent hover:border-gray-300 focus:border-amber-500 rounded transition-all outline-none ${rI === 0 ? 'font-bold bg-gray-50' : 'bg-transparent'}`}
                                   />
                                 </td>
@@ -275,10 +276,9 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
                   <label className="block text-xs font-medium text-gray-500 mb-1">
                     Judul {ss.tipe === 'table' ? 'Tabel' : ss.tipe === 'image' ? 'Gambar' : 'Kode'} <span className="text-gray-400">(opsional)</span>
                   </label>
-                  <input
-                    type="text"
+                  <ReportTextInput
                     value={ss.judul}
-                    onChange={(e) => updateScreenshot(index, 'judul', e.target.value)}
+                    onValueChange={(value) => updateScreenshot(index, 'judul', value)}
                     placeholder="cth: Halaman Utama Aplikasi"
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm"
                   />
@@ -288,12 +288,12 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
                   <label className="block text-xs font-medium text-gray-500 mb-1">
                     Penjelasan Setelah {ss.tipe === 'table' ? 'Tabel' : ss.tipe === 'image' ? 'Gambar' : 'Kode'} <span className="text-gray-400">(opsional)</span>
                   </label>
-                  <textarea
+                  <ReportTextarea
                     value={ss.penjelasan_bawah || ''}
-                    onChange={(e) => updateScreenshot(index, 'penjelasan_bawah', e.target.value)}
+                    onValueChange={(value) => updateScreenshot(index, 'penjelasan_bawah', value)}
                     placeholder="Berikan deskripsi tambahan terkait gambar..."
-                    rows={2}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-none"
+                    rows={ss.tipe === 'image' ? 5 : 2}
+                    className={`w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm ${ss.tipe === 'image' ? 'resize-y' : 'resize-none'}`}
                   />
                 </div>
               </div>
@@ -311,17 +311,26 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
 
         <hr className="border-gray-100" />
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">
-            Analisis Hasil
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+            <input
+              type="checkbox"
+              checked={showHasilAnalysis(data)}
+              onChange={(event) => updateField('showAnalisisHasil', event.target.checked)}
+              className="size-4 accent-amber-600"
+            />
+            Tampilkan D. Analisis Hasil (Ulasan)
           </label>
-          <textarea
-            value={data.analisis_hasil}
-            onChange={(e) => updateField('analisis_hasil', e.target.value)}
-            placeholder="Tuliskan analisis hasil praktikum..."
-            rows={5}
-            className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-none"
-          />
+          {showHasilAnalysis(data) && (
+            <ReportTextarea
+              aria-label="Analisis Hasil (Ulasan)"
+              value={data.analisis_hasil}
+              onValueChange={(value) => updateField('analisis_hasil', value)}
+              placeholder="Tuliskan analisis hasil praktikum..."
+              rows={5}
+              className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-y"
+            />
+          )}
         </div>
       </div>
     </div>

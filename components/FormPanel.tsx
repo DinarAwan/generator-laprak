@@ -87,10 +87,10 @@ export default function FormPanel({ data, onChange }: FormPanelProps) {
         )}
         {activeTab === 'pretest' && (
           <PreTestTab
-            intro={data.preTestIntro}
-            onIntroChange={(text) => onChange({ ...data, preTestIntro: text })}
             data={data.preTest}
             onChange={(preTest) => onChange({ ...data, preTest })}
+            sheet={data.preTestSheet}
+            onSheetChange={(preTestSheet) => onChange({ ...data, preTestSheet })}
           />
         )}
         {activeTab === 'hasil' && (

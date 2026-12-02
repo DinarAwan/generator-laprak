@@ -9,7 +9,9 @@ export interface UserProfile {
 export interface CoverData {
   mata_praktikum: string;
   materi: string;
-  hari_tanggal: string;
+  tanggal_praktikum?: string;
+  sesi_praktikum?: string;
+  hari_tanggal?: string;
   tahun: string;
   nama: string;
   nim: string;
@@ -53,6 +55,7 @@ export interface HasilData {
   alat_bahan: string;
   langkah_kerja: string;
   analisis_hasil: string;
+  showAnalisisHasil?: boolean;
   screenshots: ScreenshotItem[];
 }
 
@@ -93,13 +96,46 @@ export interface DaftarData {
 
 export interface FormData {
   cover: CoverData;
-  preTestIntro: string;
   preTest: SoalItem[];
+  preTestSheet?: PreTestSheet;
   hasil: HasilData;
   postTestIntro: string;
   postTest: SoalItem[];
   feedback: string; // Bab IV: satu paragraf, satu halaman/section dengan Post Test
   daftars: DaftarData;
+}
+
+export interface PreTestSheet {
+  file: File | null;
+  url: string;
+  judul: string;
+}
+
+export const PRE_TEST_SHEET_LABEL = 'Lembar Pre-Test';
+export const PRE_TEST_SHEET_ID = 'pre-test-sheet';
+export const PRE_TEST_SHEET_IMAGE_ID = 'pre-test-sheet-image';
+export const HASIL_ANALYSIS_ID = 'i13';
+
+export function showHasilAnalysis(hasil: HasilData): boolean {
+  return hasil.showAnalisisHasil ?? Boolean(hasil.analisis_hasil.trim());
+}
+
+export function getVisibleDaftar(data: FormData): DaftarData {
+  const { hasil, preTestSheet } = data;
+  const daftars = data.daftars ?? {
+    show: false, pertemuan: '', materi: '',
+    isi: [], gambar: [], tabel: [], kode: [], listPertemuan: [],
+  };
+  return {
+    ...daftars,
+    isi: daftars.isi.filter(({ id }) =>
+      (id !== HASIL_ANALYSIS_ID || showHasilAnalysis(hasil)) &&
+      (id !== PRE_TEST_SHEET_ID || Boolean(preTestSheet?.url))
+    ),
+    gambar: daftars.gambar.filter(({ id }) =>
+      id !== PRE_TEST_SHEET_IMAGE_ID || Boolean(preTestSheet?.url)
+    ),
+  };
 }
 
 export function createEmptySoal(): SoalItem {
@@ -150,21 +186,22 @@ export function createInitialFormData(nama: string, nim: string): FormData {
     cover: {
       mata_praktikum: '',
       materi: '',
-      hari_tanggal: '',
+      sesi_praktikum: '',
       tahun: new Date().getFullYear().toString(),
       nama,
       nim,
     },
-    preTestIntro: 'Pada bagian ini digunakan untuk melaporkan jawaban Pre Test pada setiap pertemuan praktikum.',
     preTest: [createEmptySoal()],
+    preTestSheet: { file: null, url: '', judul: '' },
     hasil: {
-      intro: 'Bagian ini digunakan untuk melaporkan seluruh luaran, data, dan proses yang dilakukan selama praktikum.',
+      intro: '',
       alat_bahan: '',
       langkah_kerja: '',
       screenshots: [createEmptyScreenshot()],
       analisis_hasil: '',
+      showAnalisisHasil: false,
     },
-    postTestIntro: 'Pada bagian ini digunakan untuk melaporkan jawaban Post Test pada akhir pertemuan praktikum.',
+    postTestIntro: '',
     postTest: [createEmptySoal()],
     feedback: '',
     daftars: {

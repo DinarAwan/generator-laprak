@@ -1,17 +1,21 @@
 'use client';
 
-import type { SoalItem } from '@/lib/types';
-import { createEmptySoal } from '@/lib/types';
+import { useState } from 'react';
+import type { PreTestSheet, SoalItem } from '@/lib/types';
+import { createEmptySoal, PRE_TEST_SHEET_LABEL } from '@/lib/types';
 import { Plus, Trash2, ImagePlus } from 'lucide-react';
+import { ReportTextInput, ReportTextarea } from '@/components/ReportTextField';
 
 interface PreTestTabProps {
-  intro: string;
-  onIntroChange: (text: string) => void;
   data: SoalItem[];
   onChange: (data: SoalItem[]) => void;
+  sheet?: PreTestSheet;
+  onSheetChange: (sheet: PreTestSheet) => void;
 }
 
-export default function PreTestTab({ intro, onIntroChange, data, onChange }: PreTestTabProps) {
+export default function PreTestTab({ data, onChange, sheet, onSheetChange }: PreTestTabProps) {
+  const sheetData = sheet ?? { file: null, url: '', judul: '' };
+  const [sheetError, setSheetError] = useState('');
   const updateSoal = (index: number, field: keyof SoalItem, value: string | File | null) => {
     const updated = [...data];
     if (field === 'gambar' && value instanceof File) {
@@ -80,19 +84,6 @@ export default function PreTestTab({ intro, onIntroChange, data, onChange }: Pre
         Pre-Test
       </h3>
 
-      <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-        <label className="block text-xs font-medium text-gray-500 mb-1">
-          Teks Pengantar <span className="text-gray-400">(Bisa dikosongkan)</span>
-        </label>
-        <textarea
-          value={intro}
-          onChange={(e) => onIntroChange(e.target.value)}
-          placeholder="Teks sebelum list pertanyaan..."
-          rows={2}
-          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none text-sm resize-none"
-        />
-      </div>
-
       <div className="space-y-6">
         {data.map((soal, index) => (
           <div
@@ -117,9 +108,9 @@ export default function PreTestTab({ intro, onIntroChange, data, onChange }: Pre
               <label className="block text-xs font-medium text-gray-500 mb-1">
                 Pertanyaan
               </label>
-              <textarea
+              <ReportTextarea
                 value={soal.pertanyaan}
-                onChange={(e) => updateSoal(index, 'pertanyaan', e.target.value)}
+                onValueChange={(value) => updateSoal(index, 'pertanyaan', value)}
                 placeholder="Tuliskan pertanyaan pre-test..."
                 rows={3}
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none text-sm resize-none"
@@ -174,10 +165,9 @@ export default function PreTestTab({ intro, onIntroChange, data, onChange }: Pre
                           <tr key={rI}>
                             {row.map((cell, cI) => (
                               <td key={cI} className="p-1 min-w-[100px] relative">
-                                <input
-                                  type="text"
+                                <ReportTextInput
                                   value={cell}
-                                  onChange={(e) => updateTableCell(index, rI, cI, e.target.value)}
+                                  onValueChange={(value) => updateTableCell(index, rI, cI, value)}
                                   className={`w-full px-2 py-1.5 border border-transparent hover:border-gray-300 focus:border-emerald-500 rounded transition-all outline-none ${rI === 0 ? 'font-bold bg-gray-50' : 'bg-transparent'}`}
                                 />
                               </td>
@@ -237,25 +227,26 @@ export default function PreTestTab({ intro, onIntroChange, data, onChange }: Pre
               <label className="block text-xs font-medium text-gray-500 mb-1">
                 Judul Gambar <span className="text-gray-400">(opsional)</span>
               </label>
-              <input
-                type="text"
+              <ReportTextInput
                 value={soal.judul_gambar}
-                onChange={(e) => updateSoal(index, 'judul_gambar', e.target.value)}
+                onValueChange={(value) => updateSoal(index, 'judul_gambar', value)}
                 placeholder="cth: Jawaban Pre-Test Nomor 1"
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">
+              <label htmlFor={`pre-test-answer-${soal.id}`} className="block text-xs font-medium text-gray-500 mb-1">
                 Analisis <span className="text-gray-400">(opsional)</span>
               </label>
-              <textarea
+              <ReportTextarea
+                id={`pre-test-answer-${soal.id}`}
+                bullets
                 value={soal.analisis}
-                onChange={(e) => updateSoal(index, 'analisis', e.target.value)}
-                placeholder="Tuliskan analisis jawaban..."
-                rows={2}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none text-sm resize-none"
+                onValueChange={(value) => updateSoal(index, 'analisis', value)}
+                placeholder="Tuliskan jawaban atau analisis..."
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all outline-none text-sm resize-y"
               />
             </div>
           </div>
@@ -269,6 +260,61 @@ export default function PreTestTab({ intro, onIntroChange, data, onChange }: Pre
         <Plus className="w-4 h-4" />
         Tambah Soal
       </button>
+
+      <section aria-labelledby="pre-test-sheet-editor" className="space-y-3 rounded-xl border border-gray-100 bg-gray-50 p-4">
+        <h4 id="pre-test-sheet-editor" className="text-sm font-semibold text-gray-700">
+          {PRE_TEST_SHEET_LABEL} <span className="font-normal text-gray-500">(opsional)</span>
+        </h4>
+        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-600 hover:border-emerald-400">
+          <ImagePlus className="h-4 w-4" aria-hidden="true" />
+          {sheetData.file?.name || 'Pilih gambar lembar Pre-Test'}
+          <input
+            type="file"
+            aria-label="Gambar lembar Pre-Test"
+            accept="image/png,image/jpeg,image/gif,image/bmp,image/x-ms-bmp,.png,.jpg,.jpeg,.gif,.bmp"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (!file) return;
+              if (!/^image\/(?:png|jpe?g|gif|(?:x-ms-)?bmp)$/i.test(file.type) && !/\.(?:png|jpe?g|gif|bmp)$/i.test(file.name)) {
+                setSheetError('Gunakan gambar PNG, JPEG, GIF, atau BMP.');
+                return;
+              }
+              setSheetError('');
+              onSheetChange({ ...sheetData, file, url: URL.createObjectURL(file) });
+            }}
+          />
+        </label>
+        {sheetError && <p role="alert" className="text-xs text-red-600">{sheetError}</p>}
+        {sheetData.url && (
+          <div className="flex items-start gap-2">
+            {/* The image is an object URL created by the file picker. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={sheetData.url} alt="Pratinjau lembar Pre-Test" className="max-h-32 max-w-full rounded-lg border border-gray-200 object-contain" />
+            <button
+              type="button"
+              onClick={() => {
+                setSheetError('');
+                onSheetChange({ ...sheetData, file: null, url: '' });
+              }}
+              className="shrink-0 rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+              aria-label="Hapus gambar lembar Pre-Test"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+        <label className="block text-xs font-medium text-gray-600">
+          Judul Gambar
+          <ReportTextInput
+            value={sheetData.judul}
+            onValueChange={(judul) => onSheetChange({ ...sheetData, judul })}
+            placeholder="Tulis judul gambar lembar Pre-Test..."
+            className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+          />
+        </label>
+      </section>
     </div>
   );
 }

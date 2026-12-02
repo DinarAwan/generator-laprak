@@ -8,7 +8,7 @@ import FormPanel from '@/components/FormPanel';
 import PaymentModal from '@/components/PaymentModal';
 import { createInitialFormData } from '@/lib/types';
 import type { FormData as LaprakFormData } from '@/lib/types';
-import { Download, Lock, LogOut, GraduationCap, Crown, FileText, Loader2 } from 'lucide-react';
+import { Download, LogOut, Crown, FileText, Loader2 } from 'lucide-react';
 import { exportToWord } from '@/lib/exportToWord';
 import Image from 'next/image';
 
@@ -16,10 +16,10 @@ export default function DashboardPage() {
   const { user, profile, loading, signOut } = useAuth();
   const router = useRouter();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [formData, setFormData] = useState<LaprakFormData>(
-    createInitialFormData('', '')
-  );
+  const [draft, setDraft] = useState<LaprakFormData>(() => createInitialFormData('', ''));
   const [isExportingWord, setIsExportingWord] = useState(false);
+  const [hasEdited, setHasEdited] = useState(false);
+  const [hasEditedName, setHasEditedName] = useState(false);
 
   // Redirect if not logged in
   useEffect(() => {
@@ -28,19 +28,38 @@ export default function DashboardPage() {
     }
   }, [user, loading, router]);
 
-  // Update form data with user profile
   useEffect(() => {
-    if (profile) {
-      setFormData((prev) => ({
-        ...prev,
-        cover: {
-          ...prev.cover,
-          nama: profile.nama_lengkap,
-          nim: profile.nim,
-        },
-      }));
-    }
-  }, [profile]);
+    if (!hasEdited) return;
+
+    const confirmLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+
+    window.addEventListener('beforeunload', confirmLeaving);
+    return () => window.removeEventListener('beforeunload', confirmLeaving);
+  }, [hasEdited]);
+
+  const sheetUrl = draft.preTestSheet?.url;
+  useEffect(() => {
+    if (!sheetUrl) return;
+    return () => URL.revokeObjectURL(sheetUrl);
+  }, [sheetUrl]);
+
+  const formData = {
+    ...draft,
+    cover: {
+      ...draft.cover,
+      nama: hasEditedName ? draft.cover.nama : profile?.nama_lengkap ?? '',
+      nim: profile?.nim ?? '',
+    },
+  };
+
+  const updateFormData = (next: LaprakFormData) => {
+    if (next.cover.nama !== formData.cover.nama) setHasEditedName(true);
+    setDraft(next);
+    setHasEdited(true);
+  };
 
   const isPremium = profile?.status_langganan === 'premium';
 
@@ -151,8 +170,15 @@ export default function DashboardPage() {
         <div className="w-px bg-gray-200 shrink-0 no-print" />
 
         {/* Panel Kanan — Form Workspace (40%) */}
-        <div className="w-[40%] bg-white overflow-hidden no-print">
-          <FormPanel data={formData} onChange={setFormData} />
+        <div className="w-[40%] bg-white overflow-hidden no-print flex flex-col">
+          {hasEdited && (
+            <p className="shrink-0 bg-amber-50 px-4 py-2 text-xs text-amber-900" role="status">
+              Draf belum disimpan. Jika halaman dimuat ulang, Anda harus mengisi laporan dari awal.
+            </p>
+          )}
+          <div className="min-h-0 flex-1">
+            <FormPanel data={formData} onChange={updateFormData} />
+          </div>
         </div>
       </div>
 

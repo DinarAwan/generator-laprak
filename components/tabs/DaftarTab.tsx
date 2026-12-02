@@ -1,6 +1,9 @@
 'use client';
 
+import { ReportTextInput } from '@/components/ReportTextField';
+
 import type { DaftarData, FormData, DaftarItem, JawabanItem, PertemuanItem, SoalItem } from '@/lib/types';
+import { getVisibleDaftar, HASIL_ANALYSIS_ID, PRE_TEST_SHEET_ID, PRE_TEST_SHEET_IMAGE_ID, PRE_TEST_SHEET_LABEL, showHasilAnalysis } from '@/lib/types';
 import { LayoutList, RefreshCcw, Plus, Trash2 } from 'lucide-react';
 
 interface DaftarTabProps {
@@ -77,14 +80,14 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
     kode: data.daftars?.kode ?? [],
     listPertemuan: data.daftars?.listPertemuan ?? [],
   };
+  const visibleDaftar = getVisibleDaftar({ ...data, daftars });
 
   const updateDaftars = <K extends keyof DaftarData>(field: K, value: DaftarData[K]) => {
     onChange({ ...data, daftars: { ...daftars, [field]: value } });
   };
 
-  const updateItem = (listType: 'isi' | 'gambar' | 'tabel' | 'kode', index: number, field: keyof DaftarItem, value: string) => {
-    const updatedList = [...daftars[listType]];
-    updatedList[index] = { ...updatedList[index], [field]: value };
+  const updateItem = (listType: 'isi' | 'gambar' | 'tabel' | 'kode', id: string, field: 'label' | 'halaman', value: string) => {
+    const updatedList = daftars[listType].map((item) => item.id === id ? { ...item, [field]: value } : item);
     updateDaftars(listType, updatedList);
   };
 
@@ -129,23 +132,20 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
     };
 
     const getPageNumber = (id: string): string => {
-      const el = document.getElementById(id);
-      if (!el) return '';
-      const section = el.closest('.page-container');
-      if (!section) return '';
+      const el = document.querySelector(`[data-report-measure] [id="${id}"]`);
+      const measure = el?.closest<HTMLElement>('[data-report-measure]');
+      const section = measure?.closest<HTMLElement>('.page-container');
+      if (!el || !measure?.offsetWidth || !section) return '';
 
-      const startPageStr = section.getAttribute('data-start-page');
-      if (!startPageStr) return '';
+      const startPage = Number(section.dataset.startPage);
+      const contentHeight = Number(section.dataset.contentHeight);
+      if (!startPage || !contentHeight) return '';
 
-      const startPage = parseInt(startPageStr, 10);
       const elRect = el.getBoundingClientRect();
-      const secRect = section.getBoundingClientRect();
-
-      // Posisi Y vertikal terhadap kontainer section-nya
-      const relativeTop = elRect.top - secRect.top;
-
-      // Area konten per halaman: A4 dikurangi margin atas 3cm dan bawah 3cm.
-      const pageOffset = Math.floor(Math.max(0, relativeTop) / 895.72);
+      const measureRect = measure.getBoundingClientRect();
+      const scale = measureRect.width / measure.offsetWidth;
+      const relativeTop = (elRect.top - measureRect.top) / scale;
+      const pageOffset = Math.floor(Math.max(0, relativeTop) / contentHeight);
       const isRoman = section.getAttribute('data-is-roman') === 'true';
       const num = startPage + pageOffset;
       return isRoman ? toRoman(num) : num.toString();
@@ -186,6 +186,15 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
         }
       }
     });
+
+    if (data.preTestSheet?.url) {
+      const title = data.preTestSheet.judul.trim() || PRE_TEST_SHEET_LABEL;
+      newGambar.push({
+        id: PRE_TEST_SHEET_IMAGE_ID,
+        label: `Gambar 1.${preImageCount + 1} ${title}`,
+        halaman: getPageNumber(PRE_TEST_SHEET_IMAGE_ID),
+      });
+    }
 
     // Hasil Praktikum (Bab 2)
     data.hasil.screenshots.forEach((ss, i) => {
@@ -251,11 +260,20 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
       { id: 'i6', label: `PRAKTIKUM ${daftars.pertemuan}: ${materiCap}`, halaman: getSectionPage('pre-test') || '7' },
       { id: 'i7', label: 'Informasi Praktikum', halaman: getSectionPage('pre-test') || '7' },
       { id: 'i8', label: 'I.\tPre Test', halaman: getSectionPage('pre-test') || '7' },
+      ...(data.preTestSheet?.url ? [{
+        id: PRE_TEST_SHEET_ID,
+        label: `\t${PRE_TEST_SHEET_LABEL}`,
+        halaman: getPageNumber(PRE_TEST_SHEET_ID) || getSectionPage('pre-test'),
+      }] : []),
       { id: 'i9', label: 'II.\tHasil Praktikum', halaman: getSectionPage('hasil') || '9' },
       { id: 'i10', label: '\tA. Alat dan Bahan', halaman: getSectionPage('hasil') || '9' },
       { id: 'i11', label: '\tB. Langkah Kerja', halaman: getSectionPage('hasil') || '9' },
       { id: 'i12', label: '\tC. Implementasi dan Dokumentasi', halaman: getSectionPage('hasil') || '10' },
-      { id: 'i13', label: '\tD. Analisis Hasil', halaman: getSectionPage('hasil') || '10' },
+      ...(showHasilAnalysis(data.hasil) ? [{
+        id: HASIL_ANALYSIS_ID,
+        label: '\tD. Analisis Hasil (Ulasan)',
+        halaman: getPageNumber('hasil-analysis') || getSectionPage('hasil'),
+      }] : []),
       { id: 'i14', label: 'III.\tPost Test', halaman: getSectionPage('post-test') || '23' },
       ...(hasFeedback
         ? [{
@@ -283,24 +301,22 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
   };
 
   const renderListEditor = (title: string, listType: 'isi' | 'gambar' | 'tabel' | 'kode') => {
-    const list = daftars[listType];
+    const list = visibleDaftar[listType];
     if (list.length === 0) return null;
     return (
       <div className="mt-4">
         <h4 className="text-sm font-semibold text-gray-700 mb-2">{title}</h4>
         <div className="space-y-1">
-          {list.map((item, index) => (
+          {list.map((item) => (
             <div key={item.id} className="flex gap-2 items-center">
-              <input
-                type="text"
+              <ReportTextInput
                 value={item.label}
-                onChange={(e) => updateItem(listType, index, 'label', e.target.value)}
+                onValueChange={(value) => updateItem(listType, item.id, 'label', value)}
                 className="flex-1 px-2 py-1 border border-gray-200 rounded text-xs focus:border-blue-500 outline-none w-full"
               />
-              <input
-                type="text"
+              <ReportTextInput
                 value={item.halaman}
-                onChange={(e) => updateItem(listType, index, 'halaman', e.target.value)}
+                onValueChange={(value) => updateItem(listType, item.id, 'halaman', value)}
                 placeholder="Hal"
                 className="w-12 px-2 py-1 border border-gray-200 rounded text-xs text-center focus:border-blue-500 outline-none"
               />
@@ -351,18 +367,16 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
           <div className="space-y-2">
             {daftars.listPertemuan?.map((p, idx) => (
               <div key={p.id} className="flex gap-2 items-center">
-                <input
-                  type="text"
+                <ReportTextInput
                   value={p.no}
                   placeholder="Ke-"
-                  onChange={(e) => updatePertemuan(idx, 'no', e.target.value)}
+                  onValueChange={(value) => updatePertemuan(idx, 'no', value)}
                   className="w-10 px-2 py-1 border border-gray-100 rounded text-xs text-center focus:border-blue-300 outline-none"
                 />
-                <input
-                  type="text"
+                <ReportTextInput
                   value={p.materi}
                   placeholder="Judul Materi..."
-                  onChange={(e) => updatePertemuan(idx, 'materi', e.target.value)}
+                  onValueChange={(value) => updatePertemuan(idx, 'materi', value)}
                   className="flex-1 px-2 py-1 border border-gray-100 rounded text-xs focus:border-blue-300 outline-none"
                 />
                 <button

@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, useCallback, ReactNode } from 'react';
 import type { FormData as LaprakFormData, JawabanItem, SoalItem } from '@/lib/types';
+import { getVisibleDaftar, PRE_TEST_SHEET_ID, PRE_TEST_SHEET_IMAGE_ID, PRE_TEST_SHEET_LABEL, showHasilAnalysis } from '@/lib/types';
+import { reportTextLines } from '@/lib/reportText';
+import { formatCoverSchedule } from '@/lib/coverSchedule';
 
 interface LiveCanvasProps {
   data: LaprakFormData;
@@ -48,20 +51,36 @@ const BREAKABLE_SEL = [
 // ─────────────────────────────────────────────────────────────────────────────
 
 function PaginatedText({ text, className = '' }: { text: string; className?: string }) {
-  if (!text) return null;
-  const paragraphs = text.split('\n');
-  return (
-    <div className={className}>
-      {paragraphs.map((p, pIdx) => {
-        if (!p.trim()) return <p key={pIdx} className="mb-2 breakable-p min-h-[1.5em]">{"\u00A0"}</p>;
-        return (
-          <p key={pIdx} className="mb-2 breakable-p whitespace-pre-wrap">
-            {p}
-          </p>
-        );
-      })}
-    </div>
-  );
+  const lines = reportTextLines(text);
+  if (!lines.length) return null;
+
+  const content: ReactNode[] = [];
+  for (let index = 0; index < lines.length;) {
+    const line = lines[index];
+    const spacing = line.spaceBefore ? ' mt-1.5' : '';
+    if (!line.bullet) {
+      content.push(
+        <p key={index} className={`breakable-p whitespace-pre-wrap [overflow-wrap:anywhere]${spacing}`}>
+          {line.text}
+        </p>
+      );
+      index += 1;
+      continue;
+    }
+
+    const first = index;
+    const items: ReactNode[] = [];
+    while (index < lines.length && lines[index].bullet) {
+      items.push(
+        <li key={index} className="breakable-p whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {lines[index].text}
+        </li>
+      );
+      index += 1;
+    }
+    content.push(<ul key={first} className={`list-outside list-disc pl-5${spacing}`}>{items}</ul>);
+  }
+  return <div className={className}>{content}</div>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -105,7 +124,8 @@ function PageSection({
 
     function measureAndBreak() {
       requestAnimationFrame(() => {
-        if (!el) return;
+        if (!el?.isConnected || !el.offsetWidth) return;
+        const scale = el.getBoundingClientRect().width / el.offsetWidth;
 
         if (!isCover) {
           // 1a. Reset margin lama di layer pengukur
@@ -118,9 +138,9 @@ function PageSection({
           // 1b. Kalkulasi tabrakan garis halaman
           breakables.forEach((child, idx) => {
             const elRect = child.getBoundingClientRect();
-            const elTop = elRect.top - containerRect.top;
-            const elBot = elTop + elRect.height;
-            const elH = elRect.height;
+            const elTop = (elRect.top - containerRect.top) / scale;
+            const elH = elRect.height / scale;
+            const elBot = elTop + elH;
 
             if (elH === 0 || elH > PRINT_H) return;
 
@@ -156,11 +176,8 @@ function PageSection({
         }
 
         // 1d. Kalkulasi halaman berdasar tinggi layer yang sudah terdorong
-        const totalH = el.getBoundingClientRect().height;
-        let n = 1;
-        if (totalH > PRINT_H) {
-          n = 1 + Math.ceil((totalH - PRINT_H) / PRINT_H);
-        }
+        const totalH = el.getBoundingClientRect().height / scale;
+        const n = Math.max(1, Math.ceil(totalH / PRINT_H));
         setPagesCount((prev) => (prev === n ? prev : n));
       });
     }
@@ -219,6 +236,7 @@ function PageSection({
         id={`section-${id}`}
         data-start-page={startPage}
         data-is-roman={isRoman}
+        data-content-height={PRINT_H}
         className="page-container relative print:hidden flex flex-col gap-[16px]"
         style={{ width: '210mm' }}
       >
@@ -234,7 +252,7 @@ function PageSection({
             zIndex: -50,
           }}
         >
-          <div ref={measureRef} style={{ width: '100%', boxSizing: 'border-box' }}>
+          <div ref={measureRef} data-report-measure style={{ width: '100%', boxSizing: 'border-box' }}>
             {children}
           </div>
         </div>
@@ -331,12 +349,8 @@ function PageSection({
 // ═════════════════════════════════════════════════════════════════════════════
 
 export default function LiveCanvas({ data }: LiveCanvasProps) {
-  const { cover, preTest, hasil, postTest } = data;
-
-  const daftars = data.daftars || {
-    show: false, pertemuan: '', materi: '',
-    isi: [], gambar: [], tabel: [], kode: [], listPertemuan: [],
-  };
+  const { cover, preTest, preTestSheet, hasil, postTest } = data;
+  const daftars = getVisibleDaftar(data);
 
   const [sectionPages, setSectionPages] = useState<Record<string, number>>({});
 
@@ -361,6 +375,7 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
       preImageNumbers.set(soal.id, preImageNumbers.size + 1);
     }
   });
+  const sheetCaption = preTestSheet?.judul.trim() || PRE_TEST_SHEET_LABEL;
 
   const postListImageNumbers = new Map<string, number>();
   const postCodeNumbers = new Map<string, number>();
@@ -466,7 +481,7 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
           <h2 className="font-bold text-[14pt] leading-tight">{cover.mata_praktikum || 'Mata Praktikum'}</h2>
           <h3 className="font-bold text-[14pt] leading-tight mt-1">Materi</h3>
           <h4 className="font-bold text-[14pt] leading-tight">{cover.materi || 'Judul Pertemuan'}</h4>
-          <p className="font-bold text-[14pt] leading-tight mt-1">{cover.hari_tanggal || 'Hari Tanggal dan Sesi Praktikum'}</p>
+          <p className="font-bold text-[14pt] leading-tight mt-1">{formatCoverSchedule(cover)}</p>
         </div>
         <div className="cover-section mid-section">
           <img src="/uad.png" alt="Logo Universitas Ahmad Dahlan" className="w-[5.5cm] h-[5.5cm] object-contain mx-auto" />
@@ -497,23 +512,20 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
           <h2 className="font-bold text-[11pt] w-8">I.</h2>
           <div className="flex-1">
             <h2 className="font-bold text-[11pt] mb-4">Pre Test</h2>
-            {data.preTestIntro && <PaginatedText className="text-[11pt] mb-3 text-justify" text={data.preTestIntro} />}
             <div className="space-y-4">
               {preTest.length > 0 ? (
                 preTest.map((soal, index) => {
-                  const letter = String.fromCharCode(65 + index);
                   return (
                     <div key={soal.id} className="soal-container">
                       <div className="flex gap-3 pl-4">
-                        <span className="text-[11pt] w-4">{letter}.</span>
-                        <div className="flex-1">
+                        <span className="text-[11pt] min-w-4 shrink-0">{index + 1}.</span>
+                        <div className="min-w-0 flex-1">
                           <PaginatedText className="text-[11pt] text-justify" text={soal.pertanyaan || `Pertanyaan ${index + 1}`} />
                         </div>
                       </div>
-                      <div className="flex gap-3 pl-[3.25rem] mt-1">
-                        <span className="text-[11pt] w-4">1.</span>
-                        <div className="flex-1 space-y-3">
-                          <p className="text-[11pt] text-justify header-breakable">Jawaban</p>
+                      <div className="pl-11 mt-1">
+                        <div className="space-y-2">
+                          <p className="text-[11pt] header-breakable">Jawab :</p>
                           {(!soal.tipe || soal.tipe === 'image') && soal.gambar_url && (
                             <div id={`pre-img-${index}`} className="text-center my-3 figure-block">
                               <img src={soal.gambar_url} alt={`Gambar 1.${preImageNumbers.get(soal.id) || index + 1}`} className="mx-auto max-w-[90%] max-h-[600px] object-contain border border-gray-300" />
@@ -567,6 +579,19 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
                 })
               ) : (
                 <p className="text-[11pt] text-gray-400 italic pl-8">Belum ada soal pre-test ditambahkan.</p>
+              )}
+              {preTestSheet?.url && (
+                <section id={PRE_TEST_SHEET_ID} className="figure-block pl-4">
+                  <h3 className="mb-2 text-[11pt] font-bold">{PRE_TEST_SHEET_LABEL}</h3>
+                  <figure id={PRE_TEST_SHEET_IMAGE_ID} className="text-center">
+                    {/* The image is an object URL created by the file picker. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={preTestSheet.url} alt={sheetCaption} className="mx-auto max-h-[600px] max-w-[90%] object-contain" />
+                    <figcaption className="mt-2 text-[10pt] font-semibold italic">
+                      Gambar 1.{preImageNumbers.size + 1} {sheetCaption}
+                    </figcaption>
+                  </figure>
+                </section>
               )}
             </div>
           </div>
@@ -657,13 +682,15 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
               </div>
 
               {/* D. Analisis Hasil */}
-              <div className="flex gap-3 pl-4 section-block">
-                <span className="text-[11pt] font-bold w-4">D.</span>
-                <div className="flex-1">
-                  <p className="text-[11pt] font-bold mb-1 header-breakable">Analisis Hasil (Ulasan) :</p>
-                  <PaginatedText className="text-[11pt] text-justify" text={hasil.analisis_hasil || 'Berikan penjelasan mengenai hasil yang didapatkan. Mengapa hasilnya demikian? Apakah ada kendala saat proses berlangsung?'} />
+              {showHasilAnalysis(hasil) && (
+                <div id="hasil-analysis" className="flex gap-3 pl-4 section-block">
+                  <span className="text-[11pt] font-bold w-4">D.</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11pt] font-bold mb-1 header-breakable">Analisis Hasil (Ulasan) :</p>
+                    <PaginatedText className="text-[11pt] text-justify" text={hasil.analisis_hasil} />
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
