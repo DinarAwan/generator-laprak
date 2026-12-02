@@ -3,7 +3,7 @@
 import { ReportTextInput } from '@/components/ReportTextField';
 
 import type { DaftarData, FormData, DaftarItem, JawabanItem, PertemuanItem, SoalItem } from '@/lib/types';
-import { getVisibleDaftar, HASIL_ANALYSIS_ID, PRE_TEST_SHEET_ID, PRE_TEST_SHEET_IMAGE_ID, PRE_TEST_SHEET_LABEL, showHasilAnalysis } from '@/lib/types';
+import { getVisibleDaftar, HASIL_SECTIONS, PRE_TEST_SHEET_ID, PRE_TEST_SHEET_IMAGE_ID, PRE_TEST_SHEET_LABEL } from '@/lib/types';
 import { LayoutList, RefreshCcw, Plus, Trash2 } from 'lucide-react';
 
 interface DaftarTabProps {
@@ -264,14 +264,11 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
         halaman: getPageNumber(PRE_TEST_SHEET_ID) || getSectionPage('pre-test'),
       }] : []),
       { id: 'i9', label: 'II.\tHasil Praktikum', halaman: getSectionPage('hasil') || '9' },
-      { id: 'i10', label: '\tA. Alat dan Bahan', halaman: getSectionPage('hasil') || '9' },
-      { id: 'i11', label: '\tB. Langkah Kerja', halaman: getSectionPage('hasil') || '9' },
-      { id: 'i12', label: '\tC. Implementasi dan Dokumentasi', halaman: getSectionPage('hasil') || '10' },
-      ...(showHasilAnalysis(data.hasil) ? [{
-        id: HASIL_ANALYSIS_ID,
-        label: '\tD. Analisis Hasil (Ulasan)',
-        halaman: getPageNumber('hasil-analysis') || getSectionPage('hasil'),
-      }] : []),
+      ...Object.values(HASIL_SECTIONS).map(({ daftarId, anchor, title }, index) => ({
+        id: daftarId,
+        label: `\t${String.fromCharCode(65 + index)}. ${title}`,
+        halaman: getPageNumber(anchor) || getSectionPage('hasil') || '9',
+      })),
       { id: 'i14', label: 'III.\tPost Test', halaman: getSectionPage('post-test') || '23' },
       ...(hasFeedback
         ? [{

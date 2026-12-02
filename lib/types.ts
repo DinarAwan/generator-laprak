@@ -53,7 +53,9 @@ export interface SoalItem {
 export interface HasilData {
   intro: string;
   alat_bahan: string;
+  showAlatBahan?: boolean;
   langkah_kerja: string;
+  showLangkahKerja?: boolean;
   analisis_hasil: string;
   showAnalisisHasil?: boolean;
   screenshots: ScreenshotItem[];
@@ -99,7 +101,6 @@ export interface FormData {
   preTest: SoalItem[];
   preTestSheet?: PreTestSheet;
   hasil: HasilData;
-  postTestIntro: string;
   postTest: SoalItem[];
   feedback: string; // Bab IV: satu paragraf, satu halaman/section dengan Post Test
   daftars: DaftarData;
@@ -114,24 +115,47 @@ export interface PreTestSheet {
 export const PRE_TEST_SHEET_LABEL = 'Lembar Pre-Test';
 export const PRE_TEST_SHEET_ID = 'pre-test-sheet';
 export const PRE_TEST_SHEET_IMAGE_ID = 'pre-test-sheet-image';
-export const HASIL_ANALYSIS_ID = 'i13';
+export const HASIL_SECTIONS = {
+  materials: { daftarId: 'i10', anchor: 'hasil-materials', title: 'Alat dan Bahan' },
+  procedure: { daftarId: 'i11', anchor: 'hasil-procedure', title: 'Langkah Kerja' },
+  implementation: { daftarId: 'i12', anchor: 'hasil-implementation', title: 'Implementasi dan Dokumentasi' },
+  analysis: { daftarId: 'i13', anchor: 'hasil-analysis', title: 'Analisis Hasil (Ulasan)' },
+} as const;
 
 export function showHasilAnalysis(hasil: HasilData): boolean {
   return hasil.showAnalisisHasil ?? Boolean(hasil.analisis_hasil.trim());
 }
 
+export function getHasilSectionLetters(hasil: HasilData) {
+  let index = 65;
+  const nextLetter = () => String.fromCharCode(index++);
+  return {
+    materials: hasil.showAlatBahan === false ? '' : nextLetter(),
+    procedure: hasil.showLangkahKerja === false ? '' : nextLetter(),
+    implementation: nextLetter(),
+    analysis: showHasilAnalysis(hasil) ? nextLetter() : '',
+  };
+}
+
 export function getVisibleDaftar(data: FormData): DaftarData {
   const { hasil, preTestSheet } = data;
+  const letters = getHasilSectionLetters(hasil);
+  const hasilSections = (Object.keys(HASIL_SECTIONS) as (keyof typeof HASIL_SECTIONS)[])
+    .map((key) => ({ ...HASIL_SECTIONS[key], letter: letters[key] }));
   const daftars = data.daftars ?? {
     show: false, pertemuan: '', materi: '',
     isi: [], gambar: [], tabel: [], kode: [], listPertemuan: [],
   };
   return {
     ...daftars,
-    isi: daftars.isi.filter(({ id }) =>
-      (id !== HASIL_ANALYSIS_ID || showHasilAnalysis(hasil)) &&
-      (id !== PRE_TEST_SHEET_ID || Boolean(preTestSheet?.url))
-    ),
+    isi: daftars.isi.flatMap((item) => {
+      if (item.id === PRE_TEST_SHEET_ID && !preTestSheet?.url) return [];
+      const section = hasilSections.find(({ daftarId }) => daftarId === item.id);
+      if (!section) return [item];
+      if (!section.letter) return [];
+      const isStandardLabel = /^\t[A-D]\. /.test(item.label) && item.label.slice(4) === section.title;
+      return [isStandardLabel ? { ...item, label: `\t${section.letter}. ${section.title}` } : item];
+    }),
     gambar: daftars.gambar.filter(({ id }) =>
       id !== PRE_TEST_SHEET_IMAGE_ID || Boolean(preTestSheet?.url)
     ),
@@ -261,7 +285,6 @@ export function createInitialFormData(nama: string, nim: string): FormData {
       analisis_hasil: '',
       showAnalisisHasil: false,
     },
-    postTestIntro: '',
     postTest: [createEmptySoal()],
     feedback: '',
     daftars: {

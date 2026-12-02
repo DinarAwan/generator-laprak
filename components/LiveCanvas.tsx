@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { FormData as LaprakFormData, JawabanItem, SoalItem } from '@/lib/types';
-import { getVisibleDaftar, PRE_TEST_SHEET_ID, PRE_TEST_SHEET_IMAGE_ID, PRE_TEST_SHEET_LABEL, showHasilAnalysis } from '@/lib/types';
+import { getHasilSectionLetters, getVisibleDaftar, HASIL_SECTIONS, PRE_TEST_SHEET_ID, PRE_TEST_SHEET_IMAGE_ID, PRE_TEST_SHEET_LABEL } from '@/lib/types';
 import { reportTextLines } from '@/lib/reportText';
 import { formatCoverSchedule } from '@/lib/coverSchedule';
 
@@ -321,6 +321,7 @@ function PageSection({
 export default function LiveCanvas({ data }: LiveCanvasProps) {
   const { cover, preTest, preTestSheet, hasil, postTest } = data;
   const daftars = getVisibleDaftar(data);
+  const hasilSections = getHasilSectionLetters(hasil);
 
   const [sectionPages, setSectionPages] = useState<Record<string, number>>({});
 
@@ -577,27 +578,24 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
             {hasil.intro && <PaginatedText className="text-[11pt] mb-4 text-justify" text={hasil.intro} />}
             <div className="space-y-4">
 
-              {/* A. Alat dan Bahan */}
-              <div className="flex gap-3 pl-4 section-block">
-                <span className="text-[11pt] font-bold w-4">A.</span>
+              {hasilSections.materials && <div id={HASIL_SECTIONS.materials.anchor} className="flex gap-3 pl-4 section-block">
+                <span className="text-[11pt] font-bold w-4">{hasilSections.materials}.</span>
                 <div className="flex-1">
                   <p className="text-[11pt] font-bold mb-1 header-breakable">Alat dan Bahan:</p>
                   <PaginatedText className="text-[11pt] text-justify" text={hasil.alat_bahan || '(Daftar perangkat lunak, hardware, atau library yang digunakan).'} />
                 </div>
-              </div>
+              </div>}
 
-              {/* B. Langkah Kerja */}
-              <div className="flex gap-3 pl-4 section-block">
-                <span className="text-[11pt] font-bold w-4">B.</span>
+              {hasilSections.procedure && <div id={HASIL_SECTIONS.procedure.anchor} className="flex gap-3 pl-4 section-block">
+                <span className="text-[11pt] font-bold w-4">{hasilSections.procedure}.</span>
                 <div className="flex-1">
                   <p className="text-[11pt] font-bold mb-1 header-breakable">Langkah Kerja:</p>
                   <PaginatedText className="text-[11pt] text-justify" text={hasil.langkah_kerja || '(Ringkasan singkat prosedur yang dilakukan).'} />
                 </div>
-              </div>
+              </div>}
 
-              {/* C. Implementasi */}
-              <div className="flex gap-3 pl-4 section-block">
-                <span className="text-[11pt] font-bold w-4">C.</span>
+              <div id={HASIL_SECTIONS.implementation.anchor} className="flex gap-3 pl-4 section-block">
+                <span className="text-[11pt] font-bold w-4">{hasilSections.implementation}.</span>
                 <div className="flex-1">
                   <p className="text-[11pt] font-bold mb-1 header-breakable">Implementasi/Screenshot:</p>
                   <p className="text-[11pt] text-justify mb-3">
@@ -651,10 +649,9 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
                 </div>
               </div>
 
-              {/* D. Analisis Hasil */}
-              {showHasilAnalysis(hasil) && (
-                <div id="hasil-analysis" className="flex gap-3 pl-4 section-block">
-                  <span className="text-[11pt] font-bold w-4">D.</span>
+              {hasilSections.analysis && (
+                <div id={HASIL_SECTIONS.analysis.anchor} className="flex gap-3 pl-4 section-block">
+                  <span className="text-[11pt] font-bold w-4">{hasilSections.analysis}.</span>
                   <div className="min-w-0 flex-1">
                     <p className="text-[11pt] font-bold mb-1 header-breakable">Analisis Hasil (Ulasan) :</p>
                     <PaginatedText className="text-[11pt] text-justify" text={hasil.analisis_hasil} />
@@ -672,7 +669,6 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
           <h2 className="font-bold text-[11pt] w-8">III.</h2>
           <div className="flex-1">
             <h2 className="font-bold text-[11pt] mb-4">Post Test</h2>
-            {data.postTestIntro && <PaginatedText className="text-[11pt] mb-3 text-justify" text={data.postTestIntro} />}
             <div className="space-y-4">
               {postTest.map((soal, index) => {
                 const letter = String.fromCharCode(65 + index);

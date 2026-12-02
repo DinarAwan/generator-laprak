@@ -6,7 +6,7 @@ import { REPORT_IMAGE_ACCEPT, toReportImage } from '@/lib/reportAi';
 import { useState } from 'react';
 
 import type { HasilData, ScreenshotItem } from '@/lib/types';
-import { createEmptyScreenshot, showHasilAnalysis } from '@/lib/types';
+import { createEmptyScreenshot, getHasilSectionLetters } from '@/lib/types';
 import { Plus, Trash2, ImagePlus } from 'lucide-react';
 
 interface HasilTabProps {
@@ -16,20 +16,24 @@ interface HasilTabProps {
     hasKey: boolean;
     busy: boolean;
     hasModule: boolean;
-    generate: (imageId?: string) => void;
+    showEditors: boolean;
+    generate: () => void;
   };
 }
 
 export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
   const [invalidScreenshotId, setInvalidScreenshotId] = useState<string | null>(null);
+  const showEditors = !ai || ai.showEditors;
+  const sections = getHasilSectionLetters(data);
   const aiPrerequisite = ai?.busy ? 'AI sedang memproses laporan.'
     : !ai?.hasKey ? 'Masukkan API key Gemini lewat tombol di header.'
     : !ai.hasModule ? 'Pilih modul PDF lewat tombol di header.'
     : '';
-  const images = data.screenshots.filter((item) => item.tipe === 'image' && item.file);
-  const hasEmptyFields = !data.alat_bahan.trim() || !data.langkah_kerja.trim() ||
-    images.some((item) => !item.penjelasan_bawah.trim());
-  const batchHint = aiPrerequisite || (hasEmptyFields ? '' : 'Alat dan Bahan, Langkah Kerja, dan penjelasan gambar sudah terisi.');
+  const hasEmptyFields = (sections.materials && !data.alat_bahan.trim()) ||
+    (sections.procedure && !data.langkah_kerja.trim()) ||
+    data.screenshots.some((item) => item.tipe === 'image' && item.file && !item.penjelasan_bawah.trim());
+  const batchHint = hasEmptyFields ? aiPrerequisite
+    : showEditors ? 'Semua bagian aktif yang bisa diisi AI sudah terisi atau belum memiliki screenshot.' : '';
   const updateField = <K extends keyof HasilData>(field: K, value: HasilData[K]) => {
     onChange({ ...data, [field]: value });
   };
@@ -112,11 +116,12 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
           <span className="w-7 h-7 bg-amber-100 text-amber-700 rounded-lg flex items-center justify-center text-sm font-bold">3</span>
           Hasil Praktikum
         </h3>
-        {ai && <AiButton onClick={() => ai.generate()} disabled={Boolean(batchHint)}>Isi semua penjelasan kosong</AiButton>}
+        {ai && <AiButton onClick={ai.generate} disabled={Boolean(batchHint)}>Isi semua penjelasan kosong</AiButton>}
       </div>
-      {ai && <p className="text-xs text-gray-600">{batchHint || 'AI juga mengisi Alat dan Bahan serta Langkah Kerja dari modul jika kolomnya masih kosong.'}</p>}
+      {ai && <p className="text-xs text-gray-600">{batchHint || 'AI juga mengisi Alat dan Bahan serta Langkah Kerja dari modul jika bagiannya aktif dan masih kosong.'}</p>}
 
       <div className="space-y-4">
+        {showEditors && <>
         <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 mb-6">
           <label className="block text-xs font-medium text-gray-500 mb-1">
             Teks Pengantar <span className="text-gray-400">(Bisa dikosongkan)</span>
@@ -130,33 +135,48 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">
-            Alat dan Bahan
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+            <input
+              type="checkbox"
+              checked={Boolean(sections.materials)}
+              onChange={(event) => updateField('showAlatBahan', event.target.checked)}
+              className="size-4 accent-amber-600"
+            />
+            Tampilkan Alat dan Bahan
           </label>
-          <ReportTextarea
+          {sections.materials && <ReportTextarea
+            aria-label="Alat dan Bahan"
             value={data.alat_bahan}
             onValueChange={(value) => updateField('alat_bahan', value)}
             placeholder="Tuliskan alat dan bahan yang digunakan..."
             rows={4}
             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-none"
-          />
+          />}
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">
-            Langkah Kerja
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+            <input
+              type="checkbox"
+              checked={Boolean(sections.procedure)}
+              onChange={(event) => updateField('showLangkahKerja', event.target.checked)}
+              className="size-4 accent-amber-600"
+            />
+            Tampilkan Langkah Kerja
           </label>
-          <ReportTextarea
+          {sections.procedure && <ReportTextarea
+            aria-label="Langkah Kerja"
             value={data.langkah_kerja}
             onValueChange={(value) => updateField('langkah_kerja', value)}
             placeholder="Tuliskan langkah kerja praktikum..."
             rows={5}
             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-none"
-          />
+          />}
         </div>
 
         <hr className="border-gray-100" />
+        </>}
 
         <div>
           <h4 className="text-sm font-medium text-gray-700 mb-3">
@@ -164,7 +184,7 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
           </h4>
 
           <div className="space-y-4">
-            {data.screenshots.map((ss, index) => (
+            {data.screenshots.map((ss, index) => (showEditors || ss.tipe === 'image') && (
               <div
                 key={ss.id}
                 className="bg-gray-50 rounded-xl p-4 border border-gray-100 space-y-3 relative group"
@@ -175,7 +195,7 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
                   </span>
                   
                   <div className="flex gap-2">
-                    <div className="flex items-center gap-1 bg-gray-200 p-1 rounded-lg">
+                    {showEditors && <div className="flex items-center gap-1 bg-gray-200 p-1 rounded-lg">
                       <button
                         onClick={() => updateScreenshot(index, 'tipe', 'image')}
                         className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${ss.tipe === 'image' ? 'dashboard-surface shadow-sm text-amber-700' : 'text-gray-500 hover:text-gray-700'}`}
@@ -194,11 +214,12 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
                       >
                         Tabel
                       </button>
-                    </div>
+                    </div>}
 
                     {data.screenshots.length > 1 && (
                       <button
                         onClick={() => removeScreenshot(index)}
+                        aria-label={`Hapus Implementasi ${index + 1}`}
                         className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -207,7 +228,7 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
                   </div>
                 </div>
 
-                <div>
+                {showEditors && <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">
                     Penjelasan Sebelum {ss.tipe === 'table' ? 'Tabel' : ss.tipe === 'image' ? 'Gambar' : 'Kode'} <span className="text-gray-400">(opsional)</span>
                   </label>
@@ -218,7 +239,7 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
                     rows={2}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm resize-none"
                   />
-                </div>
+                </div>}
 
                 {ss.tipe === 'image' ? (
                   <div>
@@ -310,7 +331,7 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
                   </div>
                 )}
 
-                <div>
+                {showEditors && <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">
                     Judul {ss.tipe === 'table' ? 'Tabel' : ss.tipe === 'image' ? 'Gambar' : 'Kode'} <span className="text-gray-400">(opsional)</span>
                   </label>
@@ -320,18 +341,12 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
                     placeholder="cth: Halaman Utama Aplikasi"
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm"
                   />
-                </div>
+                </div>}
 
-                <div>
+                {showEditors && <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">
                     Penjelasan Setelah {ss.tipe === 'table' ? 'Tabel' : ss.tipe === 'image' ? 'Gambar' : 'Kode'} <span className="text-gray-400">(opsional)</span>
                   </label>
-                  {ai && ss.tipe === 'image' && (
-                    <div className="mb-2 space-y-1">
-                      <AiButton onClick={() => ai.generate(ss.id)} disabled={Boolean(aiPrerequisite) || !ss.file}>Jelaskan gambar ini</AiButton>
-                      {!ss.file && <p className="text-xs text-gray-600">Unggah screenshot pada kartu ini.</p>}
-                    </div>
-                  )}
                   <ReportTextarea
                     value={ss.penjelasan_bawah || ''}
                     onValueChange={(value) => updateScreenshot(index, 'penjelasan_bawah', value)}
@@ -339,7 +354,7 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
                     rows={ss.tipe === 'image' ? 5 : 2}
                     className={`w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all outline-none text-sm ${ss.tipe === 'image' ? 'resize-y' : 'resize-none'}`}
                   />
-                </div>
+                </div>}
               </div>
             ))}
           </div>
@@ -354,19 +369,20 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
           {ai && <div className="mt-3"><AiImagePicker onFiles={addAiImages} /></div>}
         </div>
 
+        {showEditors && <>
         <hr className="border-gray-100" />
 
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
             <input
               type="checkbox"
-              checked={showHasilAnalysis(data)}
+              checked={Boolean(sections.analysis)}
               onChange={(event) => updateField('showAnalisisHasil', event.target.checked)}
               className="size-4 accent-amber-600"
             />
-            Tampilkan D. Analisis Hasil (Ulasan)
+            Tampilkan Analisis Hasil (Ulasan)
           </label>
-          {showHasilAnalysis(data) && (
+          {sections.analysis && (
             <ReportTextarea
               aria-label="Analisis Hasil (Ulasan)"
               value={data.analisis_hasil}
@@ -377,6 +393,7 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
             />
           )}
         </div>
+        </>}
       </div>
     </div>
   );

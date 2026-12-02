@@ -12,11 +12,12 @@ interface PreTestTabProps {
   onChange: (data: SoalItem[]) => void;
   sheet?: PreTestSheet;
   onSheetChange: (sheet: PreTestSheet) => void;
-  ai?: { ready: boolean; generate: () => void };
+  ai?: { ready: boolean; showEditors: boolean; generate: () => void };
 }
 
 export default function PreTestTab({ data, onChange, sheet, onSheetChange, ai }: PreTestTabProps) {
   const sheetData = sheet ?? { file: null, url: '', judul: '' };
+  const showEditors = !ai || ai.showEditors;
   const [sheetError, setSheetError] = useState('');
   const updateSoal = (index: number, field: keyof SoalItem, value: string | File | null) => {
     const updated = [...data];
@@ -148,7 +149,7 @@ export default function PreTestTab({ data, onChange, sheet, onSheetChange, ai }:
 
       {ai && sheetEditor}
 
-      <div className="space-y-6">
+      {showEditors && <div className="space-y-6">
         {data.map((soal, index) => (
           <div
             key={soal.id}
@@ -315,15 +316,15 @@ export default function PreTestTab({ data, onChange, sheet, onSheetChange, ai }:
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
-      <button
+      {showEditors && <button
         onClick={addSoal}
         className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-gray-200 rounded-xl text-sm text-gray-500 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50/50 transition-all"
       >
         <Plus className="w-4 h-4" />
         Tambah Soal
-      </button>
+      </button>}
 
       {!ai && sheetEditor}
     </div>

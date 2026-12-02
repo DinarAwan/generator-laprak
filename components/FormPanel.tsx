@@ -54,6 +54,8 @@ const tabInactiveColors: Record<string, string> = {
 export default function FormPanel({ data, onChange, aiMode, aiKey, aiModule, onChangeAiKey, updateDraft }: FormPanelProps) {
   const [activeTab, setActiveTab] = useState<TabId>('cover');
   const [feedbackNote, setFeedbackNote] = useState('');
+  const [showPreTestEditors, setShowPreTestEditors] = useState(false);
+  const [showHasilEditors, setShowHasilEditors] = useState(false);
   const ai = useReportAi(aiMode, aiKey, aiModule, data, updateDraft);
 
   return (
@@ -115,7 +117,14 @@ export default function FormPanel({ data, onChange, aiMode, aiKey, aiModule, onC
             onChange={(preTest) => onChange({ ...data, preTest })}
             sheet={data.preTestSheet}
             onSheetChange={(preTestSheet) => onChange({ ...data, preTestSheet })}
-            ai={aiMode ? { ready: ai.hasKey && !ai.busy, generate: ai.generatePreTest } : undefined}
+            ai={aiMode ? {
+              ready: ai.hasKey && !ai.busy,
+              showEditors: showPreTestEditors,
+              generate: () => {
+                setShowPreTestEditors(true);
+                ai.generatePreTest();
+              },
+            } : undefined}
           />
         )}
         {activeTab === 'hasil' && (
@@ -126,14 +135,16 @@ export default function FormPanel({ data, onChange, aiMode, aiKey, aiModule, onC
               hasKey: ai.hasKey,
               busy: ai.busy,
               hasModule: Boolean(aiModule),
-              generate: ai.generateHasil,
+              showEditors: showHasilEditors,
+              generate: () => {
+                setShowHasilEditors(true);
+                ai.generateHasil();
+              },
             } : undefined}
           />
         )}
         {activeTab === 'posttest' && (
           <PostTestTab
-            intro={data.postTestIntro}
-            onIntroChange={(text) => onChange({ ...data, postTestIntro: text })}
             data={data.postTest}
             onChange={(postTest) => onChange({ ...data, postTest })}
             ai={aiMode ? { ready: ai.hasKey && !ai.busy, generate: ai.generatePostTest } : undefined}

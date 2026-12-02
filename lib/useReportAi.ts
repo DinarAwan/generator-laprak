@@ -86,10 +86,7 @@ interface ImageJob {
   previous: string;
 }
 
-type AiTask =
-  | { type: 'pretest' | 'feedback' }
-  | { type: 'hasil'; imageId?: string }
-  | { type: 'posttest'; questionId?: string; imageId?: string };
+type AiTask = { type: 'pretest' | 'feedback' | 'hasil' | 'posttest' };
 
 function hasPreTestContent(questions: SoalItem[]) {
   return questions.some((item) =>
@@ -107,7 +104,7 @@ function feedbackContext(report: Report, note: string) {
     ['Catatan pribadi mahasiswa', note, 1000],
     ['Mata praktikum', report.cover.mata_praktikum, 300],
     ['Materi', report.cover.materi, 300],
-    ['Langkah kerja', report.hasil.langkah_kerja, 1600],
+    ['Langkah kerja', report.hasil.showLangkahKerja === false ? '' : report.hasil.langkah_kerja, 1600],
     ['Analisis hasil', showHasilAnalysis(report.hasil) ? report.hasil.analisis_hasil : '', 800],
     ['Dokumentasi', documentation, 1800],
     ['Topik Post-Test', postQuestions, 600],
@@ -241,19 +238,23 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
   }
 
   function applyModuleDetails(moduleDetails: AiModuleResult) {
-    const { alat_bahan: tools, langkah_kerja: steps } = latest.current.hasil;
-    const materials = tools.trim() ? '' : moduleDetails.materials.map((item) => BULLET_PREFIX + item).join('\n');
-    const procedure = steps.trim() ? '' : moduleDetails.procedure;
+    const hasil = latest.current.hasil;
+    const needsMaterials = hasil.showAlatBahan !== false && !hasil.alat_bahan.trim();
+    const needsProcedure = hasil.showLangkahKerja !== false && !hasil.langkah_kerja.trim();
+    const materials = needsMaterials ? moduleDetails.materials.map((item) => BULLET_PREFIX + item).join('\n') : '';
+    const procedure = needsProcedure ? moduleDetails.procedure : '';
     if (materials || procedure) update((previous) => ({
       ...previous,
       hasil: {
         ...previous.hasil,
-        alat_bahan: previous.hasil.alat_bahan.trim() ? previous.hasil.alat_bahan : materials || previous.hasil.alat_bahan,
-        langkah_kerja: previous.hasil.langkah_kerja.trim() ? previous.hasil.langkah_kerja : procedure || previous.hasil.langkah_kerja,
+        alat_bahan: materials && previous.hasil.showAlatBahan !== false && !previous.hasil.alat_bahan.trim()
+          ? materials : previous.hasil.alat_bahan,
+        langkah_kerja: procedure && previous.hasil.showLangkahKerja !== false && !previous.hasil.langkah_kerja.trim()
+          ? procedure : previous.hasil.langkah_kerja,
       },
     }));
     const filled = [materials && 'Alat dan Bahan', procedure && 'Langkah Kerja'].filter(Boolean);
-    const missing = [!tools.trim() && !materials && 'Alat dan Bahan', !steps.trim() && !procedure && 'Langkah Kerja'].filter(Boolean);
+    const missing = [needsMaterials && !materials && 'Alat dan Bahan', needsProcedure && !procedure && 'Langkah Kerja'].filter(Boolean);
     return {
       filled: filled.length > 0,
       text: [
@@ -263,18 +264,17 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
     };
   }
 
-  function generateHasil(imageId?: string) {
+  function generateHasil() {
     if (!moduleFile || !key || busy) return false;
     const hasil = latest.current.hasil;
-    const fillModuleFields = !imageId && (!hasil.alat_bahan.trim() || !hasil.langkah_kerja.trim());
+    const fillModuleFields = (hasil.showAlatBahan !== false && !hasil.alat_bahan.trim()) ||
+      (hasil.showLangkahKerja !== false && !hasil.langkah_kerja.trim());
     const jobs = hasil.screenshots.flatMap((item, index) =>
-      item.tipe === 'image' && item.file &&
-      (imageId ? imageId === item.id : !item.penjelasan_bawah.trim())
+      item.tipe === 'image' && item.file && !item.penjelasan_bawah.trim()
         ? [{ id: item.id, file: item.file, url: item.url, previous: item.penjelasan_bawah, label: `Gambar 2.${index + 1}` }] : []
     );
     if (!jobs.length && !fillModuleFields) return false;
-    if (imageId && jobs[0]?.previous.trim() && !window.confirm('Ganti penjelasan gambar ini dengan hasil AI?')) return false;
-    void run({ type: 'hasil', imageId }, 'Menyiapkan Hasil Praktikum…', async (signal) => {
+    void run({ type: 'hasil' }, 'Menyiapkan Hasil Praktikum…', async (signal) => {
       const moduleDetails = await getModule(signal);
       signal.throwIfAborted();
       if (!moduleDetails) return;
@@ -305,13 +305,12 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
     return true;
   }
 
-  function generatePostTest(questionId?: string, imageId?: string) {
+  function generatePostTest() {
     if (!key || busy) return false;
     const jobs = latest.current.postTest.flatMap((question, index) => {
-      if (!question.pertanyaan.trim() || (questionId && question.id !== questionId)) return [];
+      if (!question.pertanyaan.trim()) return [];
       return getPostAnswerItems(question).flatMap((item, attachmentIndex) =>
-        item.tipe === 'image' && item.file &&
-        (imageId ? imageId === item.id : !item.penjelasan.trim())
+        item.tipe === 'image' && item.file && !item.penjelasan.trim()
           ? [{
             id: item.id, file: item.file, url: item.url, previous: item.penjelasan,
             questionId: question.id, question: question.pertanyaan,
@@ -320,8 +319,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
       );
     });
     if (!jobs.length) return false;
-    if (imageId && jobs[0].previous.trim() && !window.confirm('Ganti penjelasan gambar ini dengan hasil AI?')) return false;
-    void run({ type: 'posttest', questionId, imageId }, 'Menganalisis gambar Post-Test…', async (signal) => {
+    void run({ type: 'posttest' }, 'Menganalisis gambar Post-Test…', async (signal) => {
       const moduleDetails = await getModule(signal);
       await describe('posttest', jobs, (job) => job.question, moduleDetails?.context ?? '', signal, (job, result) => {
         const matchesQuestion = (item: SoalItem) =>
@@ -374,8 +372,8 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
     let started: boolean;
     switch (pausedTask.type) {
       case 'pretest': started = generatePreTest(); break;
-      case 'hasil': started = generateHasil(pausedTask.imageId); break;
-      case 'posttest': started = generatePostTest(pausedTask.questionId, pausedTask.imageId); break;
+      case 'hasil': started = generateHasil(); break;
+      case 'posttest': started = generatePostTest(); break;
       case 'feedback': started = generateFeedback(note); break;
     }
     if (!started) setStatus({ text: 'Proses belum dilanjutkan. Periksa bahan dan bagian yang masih kosong.' });

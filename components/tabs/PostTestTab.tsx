@@ -9,16 +9,14 @@ import { createEmptyJawabanItem, createEmptySoal, getPostAnswerItems } from '@/l
 import { FileCode2, ImagePlus, Plus, Table2, Trash2 } from 'lucide-react';
 
 interface PostTestTabProps {
-  intro: string;
-  onIntroChange: (text: string) => void;
   data: SoalItem[];
   onChange: (data: SoalItem[]) => void;
-  ai?: { ready: boolean; generate: (questionId?: string, imageId?: string) => void };
+  ai?: { ready: boolean; generate: () => void };
 }
 
 type AnswerType = JawabanItem['tipe'];
 
-export default function PostTestTab({ intro, onIntroChange, data, onChange, ai }: PostTestTabProps) {
+export default function PostTestTab({ data, onChange, ai }: PostTestTabProps) {
   const hasPendingImages = data.some((soal) => soal.pertanyaan.trim() &&
     getPostAnswerItems(soal).some((item) => item.tipe === 'image' && item.file && !item.penjelasan.trim()));
   const updateSoal = (index: number, field: keyof SoalItem, value: string | File | null | JawabanItem[]) => {
@@ -169,13 +167,6 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange, ai }
 
           <div>
             <label className="block text-[10px] font-medium text-gray-500 mb-1">Penjelasan Gambar</label>
-            {ai && item.file && (
-              <div className="mb-2">
-                <AiButton onClick={() => ai.generate(data[soalIndex].id, item.id)} disabled={!ai.ready || !data[soalIndex].pertanyaan.trim()}>
-                  Jelaskan gambar ini
-                </AiButton>
-              </div>
-            )}
             <ReportTextarea
               value={item.penjelasan}
               onValueChange={(value) => updateJawabanItem(soalIndex, itemIndex, 'penjelasan', value)}
@@ -267,20 +258,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange, ai }
           <span className="w-7 h-7 bg-purple-100 text-purple-700 rounded-lg flex items-center justify-center text-sm font-bold">4</span>
           Post-Test
         </h3>
-        {ai && <AiButton onClick={() => ai.generate()} disabled={!ai.ready || !hasPendingImages}>Isi semua penjelasan kosong</AiButton>}
-      </div>
-
-      <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-        <label className="block text-xs font-medium text-gray-500 mb-1">
-          Teks Pengantar <span className="text-gray-400">(Bisa dikosongkan)</span>
-        </label>
-        <ReportTextarea
-          value={intro}
-          onValueChange={onIntroChange}
-          placeholder="Tulis teks pengantar Post-Test..."
-          rows={2}
-          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all outline-none text-sm resize-none"
-        />
+        {ai && <AiButton onClick={ai.generate} disabled={!ai.ready || !hasPendingImages}>Isi semua penjelasan kosong</AiButton>}
       </div>
 
       <div className="space-y-6">

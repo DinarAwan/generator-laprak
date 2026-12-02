@@ -18,7 +18,7 @@ import {
 } from "docx";
 import { saveAs } from "file-saver";
 import type { DaftarItem, FormData, JawabanItem, SoalItem } from "./types";
-import { getVisibleDaftar, PRE_TEST_SHEET_LABEL, showHasilAnalysis } from "./types";
+import { getHasilSectionLetters, getVisibleDaftar, PRE_TEST_SHEET_LABEL } from "./types";
 import { reportTextLines } from "./reportText";
 import { formatCoverSchedule } from "./coverSchedule";
 
@@ -409,6 +409,7 @@ function pushTable(children: DocumentChild[], rows: string[][], captionText: str
 export async function exportToWord(data: FormData) {
   const { cover, preTest, preTestSheet, hasil, postTest } = data;
   const daftars = getVisibleDaftar(data);
+  const hasilSections = getHasilSectionLetters(hasil);
 
   const logo = await fetchImageAsBuffer("/uad.png");
   let sheetImage: DocxImage | null = null;
@@ -568,11 +569,15 @@ export async function exportToWord(data: FormData) {
 
   children.push(heading("II. Hasil Praktikum", true));
   children.push(...justifiedParagraphs(hasil.intro));
-  children.push(numberedParagraph("A.", "Alat dan Bahan:", { bold: true }));
-  children.push(...indentedJustifiedParagraphs(hasil.alat_bahan || "-", LIST_CONTENT_LEFT));
-  children.push(numberedParagraph("B.", "Langkah Kerja:", { bold: true }));
-  children.push(...indentedJustifiedParagraphs(hasil.langkah_kerja || "-", LIST_CONTENT_LEFT));
-  children.push(numberedParagraph("C.", "Implementasi/Screenshot:", { bold: true }));
+  if (hasilSections.materials) {
+    children.push(numberedParagraph(`${hasilSections.materials}.`, "Alat dan Bahan:", { bold: true }));
+    children.push(...indentedJustifiedParagraphs(hasil.alat_bahan || "-", LIST_CONTENT_LEFT));
+  }
+  if (hasilSections.procedure) {
+    children.push(numberedParagraph(`${hasilSections.procedure}.`, "Langkah Kerja:", { bold: true }));
+    children.push(...indentedJustifiedParagraphs(hasil.langkah_kerja || "-", LIST_CONTENT_LEFT));
+  }
+  children.push(numberedParagraph(`${hasilSections.implementation}.`, "Implementasi/Screenshot:", { bold: true }));
 
   hasil.screenshots.forEach((item, index) => {
     children.push(...indentedJustifiedParagraphs(item.penjelasan_atas, LIST_CONTENT_LEFT));
@@ -597,13 +602,12 @@ export async function exportToWord(data: FormData) {
     children.push(...indentedJustifiedParagraphs(item.penjelasan_bawah, LIST_CONTENT_LEFT));
   });
 
-  if (showHasilAnalysis(hasil)) {
-    children.push(numberedParagraph("D.", "Analisis Hasil (Ulasan) :", { bold: true }));
+  if (hasilSections.analysis) {
+    children.push(numberedParagraph(`${hasilSections.analysis}.`, "Analisis Hasil (Ulasan) :", { bold: true }));
     children.push(...indentedJustifiedParagraphs(hasil.analisis_hasil, LIST_CONTENT_LEFT));
   }
 
   children.push(heading("III. Post Test", true));
-  children.push(...justifiedParagraphs(data.postTestIntro));
 
   let postImageCount = 0;
   let postCodeCount = 0;
