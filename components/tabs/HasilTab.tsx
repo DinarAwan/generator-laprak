@@ -148,19 +148,19 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
                     <div className="flex items-center gap-1 bg-gray-200 p-1 rounded-lg">
                       <button
                         onClick={() => updateScreenshot(index, 'tipe', 'image')}
-                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${ss.tipe === 'image' ? 'bg-white shadow-sm text-amber-700' : 'text-gray-500 hover:text-gray-700'}`}
+                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${ss.tipe === 'image' ? 'dashboard-surface shadow-sm text-amber-700' : 'text-gray-500 hover:text-gray-700'}`}
                       >
                         Gambar
                       </button>
                       <button
                         onClick={() => updateScreenshot(index, 'tipe', 'code')}
-                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${ss.tipe === 'code' ? 'bg-white shadow-sm text-amber-700' : 'text-gray-500 hover:text-gray-700'}`}
+                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${ss.tipe === 'code' ? 'dashboard-surface shadow-sm text-amber-700' : 'text-gray-500 hover:text-gray-700'}`}
                       >
                         Source Code
                       </button>
                       <button
                         onClick={() => updateScreenshot(index, 'tipe', 'table')}
-                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${ss.tipe === 'table' ? 'bg-white shadow-sm text-amber-700' : 'text-gray-500 hover:text-gray-700'}`}
+                        className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${ss.tipe === 'table' ? 'dashboard-surface shadow-sm text-amber-700' : 'text-gray-500 hover:text-gray-700'}`}
                       >
                         Tabel
                       </button>
@@ -223,7 +223,7 @@ export default function HasilTab({ data, onChange }: HasilTabProps) {
                     <label className="block text-xs font-medium text-gray-500 mb-2">
                       Data Tabel (Baris teratas = Header Text Bold)
                     </label>
-                    <div className="overflow-x-auto border border-gray-200 rounded-lg p-2 bg-white">
+                    <div className="overflow-x-auto border border-gray-200 rounded-lg p-2 dashboard-surface">
                       <table className="w-full text-sm text-left">
                         <tbody>
                           {ss.table_data?.map((row, rI) => (

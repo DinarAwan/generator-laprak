@@ -1,0 +1,71 @@
+@layer components {
+  .dashboard .dashboard-surface {
+    background-color: var(--dashboard-surface, #fff);
+  }
+}
+
+@media screen {
+  .dashboard[data-theme="dark"] {
+    background-color: #09090b;
+    color-scheme: dark;
+  }
+
+  .dashboard[data-theme="dark"] .dashboard-desk {
+    background-color: #09090b;
+  }
+
+  .dashboard[data-theme="dark"] .dashboard-chrome {
+    --dashboard-surface: #121214;
+    --color-gray-50: #19191d;
+    --color-gray-100: #222227;
+    --color-gray-200: #36363d;
+    --color-gray-300: #53535e;
+    --color-gray-400: #a2a2ae;
+    --color-gray-500: #aeafba;
+    --color-gray-600: #c4c4ce;
+    --color-gray-700: #dedee5;
+    --color-gray-800: #ededf1;
+    --color-gray-900: #fafafa;
+    --color-amber-50: #2b2013;
+    --color-amber-100: #382917;
+    --color-amber-200: #594225;
+    --color-amber-600: #f9bc62;
+    --color-amber-700: #f9c77e;
+    --color-amber-900: #ffdfa9;
+    --color-yellow-50: #292315;
+    --color-blue-50: #152239;
+    --color-blue-100: #203457;
+    --color-blue-500: #8bb6ff;
+    --color-blue-800: #bdd6ff;
+    --color-cyan-50: #11282e;
+    --color-cyan-600: #7ed7e8;
+    --color-cyan-700: #91e2ed;
+    --color-emerald-50: #152a24;
+    --color-emerald-100: #1c3a30;
+    --color-emerald-600: #79dbb0;
+    --color-emerald-700: #8ae7be;
+    --color-indigo-500: #a5b4fc;
+    --color-purple-50: #261d38;
+    --color-purple-100: #35264d;
+    --color-purple-600: #c5a4fa;
+    --color-purple-700: #d5baff;
+    --color-red-50: #301d20;
+    --color-red-100: #43252a;
+    --color-red-400: #fda4a4;
+    --color-red-500: #fb929a;
+    --color-red-600: #ffadb1;
+    --color-rose-50: #321e29;
+    --color-rose-100: #46283b;
+    --color-rose-600: #f6a2bf;
+    --color-rose-700: #ffc0d5;
+    color: var(--color-gray-900);
+  }
+
+  .dashboard[data-theme="dark"] .dashboard-chrome :is(.text-blue-600, .text-blue-700, .hover\:text-blue-600:hover) {
+    color: #a5c7ff;
+  }
+
+  .dashboard .a4-paper {
+    color-scheme: light;
+  }
+}

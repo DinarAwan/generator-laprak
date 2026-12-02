@@ -353,7 +353,7 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
           />
         </div>
 
-        <div className="mt-4 p-3 bg-white rounded-lg border border-blue-100">
+        <div className="mt-4 p-3 dashboard-surface rounded-lg border border-blue-100">
           <div className="flex justify-between items-center mb-2">
             <h4 className="text-xs font-bold text-gray-600 uppercase tracking-wider">Editor Daftar Pertemuan</h4>
             <button
@@ -403,7 +403,7 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
       </div>
 
       {daftars.show && (
-        <div className="bg-white border text-left border-gray-200 rounded-xl p-4">
+        <div className="dashboard-surface border text-left border-gray-200 rounded-xl p-4">
           <label className="flex items-center gap-2 mb-4 pb-4 border-b border-gray-100 cursor-pointer">
             <input
               type="checkbox"

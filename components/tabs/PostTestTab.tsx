@@ -165,7 +165,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
   };
 
   const renderJawabanItem = (soalIndex: number, item: JawabanItem, itemIndex: number) => (
-    <div key={item.id} className="border border-gray-200 rounded-xl bg-white p-4 space-y-3 relative group/item">
+    <div key={item.id} className="border border-gray-200 rounded-xl dashboard-surface p-4 space-y-3 relative group/item">
       <button
         onClick={() => removeJawabanItem(soalIndex, itemIndex)}
         className="absolute top-3 right-3 p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors opacity-0 group-hover/item:opacity-100"
@@ -180,7 +180,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
             key={tipe}
             onClick={() => updateJawabanItem(soalIndex, itemIndex, 'tipe', tipe)}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
-              item.tipe === tipe ? 'bg-white shadow-sm text-purple-700' : 'text-gray-500 hover:text-gray-700'
+              item.tipe === tipe ? 'dashboard-surface shadow-sm text-purple-700' : 'text-gray-500 hover:text-gray-700'
             }`}
           >
             {tipe === 'image' && <ImagePlus className="w-3.5 h-3.5" />}
@@ -279,7 +279,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
                           value={cell}
                           onValueChange={(value) => updateTableCell(soalIndex, itemIndex, rowIndex, colIndex, value)}
                           className={`w-full px-2 py-1.5 border border-transparent hover:border-gray-300 focus:border-purple-500 rounded transition-all outline-none ${
-                            rowIndex === 0 ? 'font-bold bg-white' : 'bg-transparent'
+                            rowIndex === 0 ? 'font-bold dashboard-surface' : 'bg-transparent'
                           }`}
                         />
                       </td>
@@ -296,8 +296,8 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
               </tbody>
             </table>
             <div className="flex gap-2 mt-2">
-              <button onClick={() => addTableRow(soalIndex, itemIndex)} className="px-3 py-1.5 bg-white hover:bg-gray-100 text-gray-600 rounded text-xs font-semibold">+ Baris</button>
-              <button onClick={() => addTableCol(soalIndex, itemIndex)} className="px-3 py-1.5 bg-white hover:bg-gray-100 text-gray-600 rounded text-xs font-semibold">+ Kolom</button>
+              <button onClick={() => addTableRow(soalIndex, itemIndex)} className="px-3 py-1.5 dashboard-surface hover:bg-gray-100 text-gray-600 rounded text-xs font-semibold">+ Baris</button>
+              <button onClick={() => addTableCol(soalIndex, itemIndex)} className="px-3 py-1.5 dashboard-surface hover:bg-gray-100 text-gray-600 rounded text-xs font-semibold">+ Kolom</button>
               {item.table_data[0]?.length > 1 && (
                 <button onClick={() => removeTableCol(soalIndex, itemIndex)} className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded text-xs font-semibold">- Kolom Akhir</button>
               )}
@@ -362,7 +362,7 @@ export default function PostTestTab({ intro, onIntroChange, data, onChange }: Po
                 <label className="block text-xs font-semibold text-gray-600">Jawaban</label>
 
                 {jawabanItems.length === 0 ? (
-                  <p className="text-xs text-gray-400 italic border border-dashed border-gray-200 rounded-xl p-4 text-center bg-white">
+                  <p className="text-xs text-gray-400 italic border border-dashed border-gray-200 rounded-xl p-4 text-center dashboard-surface">
                     Belum ada jawaban. Tambahkan gambar, source code, atau tabel.
                   </p>
                 ) : (

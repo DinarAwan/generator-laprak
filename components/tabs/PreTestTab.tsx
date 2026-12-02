@@ -158,7 +158,7 @@ export default function PreTestTab({ data, onChange, sheet, onSheetChange }: Pre
                   <label className="block text-xs font-medium text-gray-500 mb-2">
                     Data Tabel (Baris teratas = Header Border Tebal)
                   </label>
-                  <div className="overflow-x-auto border border-gray-200 rounded-lg p-2 bg-white">
+                  <div className="overflow-x-auto border border-gray-200 rounded-lg p-2 dashboard-surface">
                     <table className="w-full text-sm text-left">
                       <tbody>
                         {soal.table_data?.map((row, rI) => (

@@ -11,7 +11,7 @@ export default function PaymentModal({ isOpen, onClose }: PaymentModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="dashboard-chrome fixed inset-0 z-50 flex items-center justify-center">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
@@ -19,7 +19,7 @@ export default function PaymentModal({ isOpen, onClose }: PaymentModalProps) {
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-2xl max-w-sm w-full mx-4 overflow-hidden animate-in">
+      <div className="relative dashboard-surface rounded-2xl shadow-2xl max-w-sm w-full mx-4 overflow-hidden animate-in">
         {/* Header gradient */}
         <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-8 text-white text-center relative">
           <button
