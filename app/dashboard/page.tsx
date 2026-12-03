@@ -9,7 +9,8 @@ import type { ReportTabId } from '@/components/FormPanel';
 import DashboardGuide from '@/components/DashboardGuide';
 import type { DashboardGuideHandle } from '@/components/DashboardGuide';
 import PaymentModal from '@/components/PaymentModal';
-import { AiModuleMenu, GeminiKeyMenu } from '@/components/ReportAiControls';
+import AiModuleMenu from '@/components/AiModuleMenu';
+import { GeminiKeyMenu } from '@/components/ReportAiControls';
 import type { GeminiKeyMenuHandle } from '@/components/ReportAiControls';
 import { createInitialFormData } from '@/lib/types';
 import type { FormData as LaprakFormData } from '@/lib/types';
@@ -239,6 +240,7 @@ export default function DashboardPage() {
 
           <div className="ml-auto flex shrink-0 items-center gap-1 lg:ml-0 lg:gap-3">
             {aiMode && <AiModuleMenu
+              key={`module-${user.id}`}
               file={aiModule}
               onChange={(file) => setModuleSelection(file ? { userId: user.id, file } : null)}
             />}

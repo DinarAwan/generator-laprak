@@ -18,7 +18,7 @@ const steps = [
     title: 'Buat draf dengan Mode AI',
     icon: Sparkles,
     instructions: [
-      'Masukkan API key Gemini dan unggah Modul PDF di header. Satu modul bisa dipakai untuk beberapa bagian laporan.',
+      'Masukkan API key Gemini dan buka Modul PDF di header. Pilih mata kuliah dan pertemuan dari Drive atau unggah PDF sendiri.',
       'Di Pre-Test, unggah foto lembar soal lalu klik “Buat soal dan jawaban”.',
       'Di Hasil, unggah screenshot. Di Post-Test, isi soal dan tambahkan gambar. Klik “Isi semua penjelasan kosong” di bagian yang sedang dikerjakan.',
       'Di Feedback, tambahkan catatan pengalaman jika perlu, lalu klik “Buat feedback”. Kamu bisa menyunting hasil AI sebelum mengunduh.',

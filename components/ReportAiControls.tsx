@@ -2,8 +2,8 @@
 
 import { useImperativeHandle, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
-import { Check, FileText, KeyRound, Sparkles, X } from 'lucide-react';
-import { MAX_AI_FILE_SIZE, isGeminiKey, normalizeGeminiKey, REPORT_IMAGE_ACCEPT, toReportImage } from '@/lib/reportAi';
+import { Check, KeyRound, Sparkles, X } from 'lucide-react';
+import { isGeminiKey, normalizeGeminiKey, REPORT_IMAGE_ACCEPT, toReportImage } from '@/lib/reportAi';
 
 export function AiButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return (
@@ -54,72 +54,6 @@ interface GeminiKeyMenuProps {
   storageError?: string;
   onConfigure: (key: string, remember: boolean) => boolean;
   ref?: Ref<GeminiKeyMenuHandle>;
-}
-
-export function AiModuleMenu({ file, onChange }: { file: File | null; onChange: (file: File | null) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [error, setError] = useState('');
-
-  return (
-    <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-label={file ? 'Kelola modul PDF' : 'Unggah modul PDF'}
-        title={file?.name ?? 'Unggah modul PDF'}
-        onClick={() => dialog.current?.showModal()}
-        className="relative inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-purple-50 text-xs font-semibold text-purple-700 hover:bg-purple-100 focus-visible:outline-purple-500 lg:h-8 lg:w-auto lg:px-2"
-      >
-        <FileText className={`size-4 ${file ? 'lg:hidden' : ''}`} aria-hidden="true" />
-        {file && <Check className="absolute bottom-1 right-1 size-2.5 lg:static lg:size-4" aria-hidden="true" />}
-        <span className="hidden lg:inline">{file ? 'PDF dipilih' : 'Modul PDF'}</span>
-      </button>
-      <dialog
-        ref={dialog}
-        onClose={() => setError('')}
-        aria-labelledby="ai-module-title"
-        className="dashboard-surface m-auto w-[calc(100%-2rem)] max-w-sm space-y-4 rounded-2xl border border-gray-200 p-5 text-gray-900 shadow-xl backdrop:bg-black/60"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="ai-module-title" className="text-base font-semibold">Modul PDF pertemuan</h2>
-          <button type="button" onClick={() => dialog.current?.close()} aria-label="Tutup pengaturan modul PDF" className="rounded p-1.5 text-gray-600 hover:bg-gray-100">
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-        <p className="text-xs text-gray-600">Satu modul untuk Pre-Test, Hasil Praktikum, dan Post-Test. Ukuran maksimal 4 MB.</p>
-        {file && <p className="break-all text-sm text-gray-700">Modul dipilih: {file.name}</p>}
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 focus-within:outline-2 focus-within:outline-blue-500">
-            {file ? 'Ganti PDF modul' : 'Pilih PDF modul'}
-            <input
-              type="file"
-              aria-label="Potongan modul PDF pertemuan ini"
-              accept="application/pdf,.pdf"
-              className="sr-only"
-              onChange={(event) => {
-                const selected = event.target.files?.[0];
-                event.target.value = '';
-                if (!selected) return;
-                const isPdf = selected.type === 'application/pdf' ||
-                  ((!selected.type || selected.type === 'application/octet-stream') && /\.pdf$/i.test(selected.name));
-                if (!isPdf || !selected.size || selected.size > MAX_AI_FILE_SIZE) {
-                  setError('Pilih potongan modul berupa file PDF dengan ukuran maksimal 4 MB.');
-                  return;
-                }
-                onChange(selected.type === 'application/pdf' ? selected : new File([selected], selected.name, {
-                  type: 'application/pdf',
-                  lastModified: selected.lastModified,
-                }));
-                dialog.current?.close();
-              }}
-            />
-          </label>
-          {file && <button type="button" onClick={() => { onChange(null); dialog.current?.close(); }} className="rounded-lg px-3 py-1.5 text-sm text-red-600 hover:bg-red-50">Hapus modul</button>}
-        </div>
-        {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-      </dialog>
-    </>
-  );
 }
 
 export function GeminiKeyMenu({ hasKey, saved, storageError, onConfigure, ref }: GeminiKeyMenuProps) {
@@ -206,6 +140,14 @@ export function GeminiKeyMenu({ hasKey, saved, storageError, onConfigure, ref }:
               {hasKey && <button type="button" onClick={reset} className="text-xs text-gray-600 underline">Batal</button>}
             </div>
             {invalidKey && <p id="gemini-key-error" role="alert" className="text-xs text-red-600">Salin API key lengkap dari Google AI Studio dan tempel tanpa spasi di tengah.</p>}
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block py-1 text-xs font-semibold text-purple-700 underline underline-offset-2"
+            >
+              Dapatkan API key di sini
+            </a>
             <label className="flex items-center gap-2 pt-2 text-xs font-medium text-gray-700">
               <input type="checkbox" className="size-4 accent-purple-600" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
               Ingat API key di browser ini

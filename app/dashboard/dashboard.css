@@ -241,8 +241,56 @@
   100% { opacity: 0; transform: translateY(-0.3rem) scale(1.02); }
 }
 
+.module-loading {
+  background: linear-gradient(110deg, var(--color-purple-50), var(--dashboard-surface, #fff) 85%);
+}
+
+.module-loading-icon {
+  background-color: var(--color-purple-100);
+  isolation: isolate;
+}
+
+.module-loading-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from 0deg, transparent 20%, var(--color-indigo-500) 64%, var(--color-purple-600) 85%, transparent);
+  animation: module-loading-orbit 1.8s linear infinite;
+}
+
+.module-loading-icon::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  background: var(--color-purple-50);
+}
+
+.module-loading-track::after {
+  content: '';
+  display: block;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--color-indigo-500), var(--color-purple-600), transparent);
+  animation: module-loading-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes module-loading-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes module-loading-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(170%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dashboard-mode-transition {
     display: none;
+  }
+
+  .module-loading-icon::before,
+  .module-loading-track::after {
+    animation: none;
   }
 }
