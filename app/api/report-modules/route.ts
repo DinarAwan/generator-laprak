@@ -111,8 +111,8 @@ export async function GET(request: Request) {
     }
 
     const access = await verifyReportAccess(request);
-    if (access === 401) throw new ModuleError(401, 'Sesi login berakhir. Masuk kembali untuk membuka katalog modul.');
-    if (access === 503) throw new ModuleError(503, 'Layanan login sedang bermasalah. Coba lagi sebentar.');
+    if (access.status === 401) throw new ModuleError(401, 'Sesi login berakhir. Masuk kembali untuk membuka katalog modul.');
+    if (access.status === 503) throw new ModuleError(503, 'Layanan login sedang bermasalah. Coba lagi sebentar.');
 
     const courses = await listCourses();
     if (!courseId) return Response.json({ courses }, { headers: responseHeaders });

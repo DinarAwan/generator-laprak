@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { verifyReportAccess } from '@/lib/reportAuth';
 import { AI_IMAGE_TYPES, isGeminiKey, MAX_AI_FILE_SIZE, normalizeGeminiKey, REPORT_AI_MODEL } from '@/lib/reportAi';
 import type { AiAction, AiResults } from '@/lib/reportAi';
@@ -8,6 +9,15 @@ export const maxDuration = 60;
 
 const MAX_REQUEST_SIZE = MAX_AI_FILE_SIZE + 128 * 1024;
 const PROCEDURE_OPENING = 'Dalam praktikum kali ini kami';
+const DRAFT_NONCE_PATTERN = /^[0-9a-f]{32}$/;
+const phrasingVariations = [
+  'Awali dengan tindakan atau mekanisme yang relevan, lalu hubungkan dengan hasilnya.',
+  'Sampaikan jawaban atau hasil utama lebih dahulu. Susul dengan alasan atau bukti pendukung.',
+  'Buka dengan detail penting dari materi atau gambar, lalu jelaskan maknanya.',
+  'Gunakan kalimat pembuka yang singkat dan langsung, diikuti penjelasan yang lebih rinci.',
+  'Hubungkan kondisi awal dan hasilnya dalam satu kalimat, lalu tambahkan detail yang mendukung jawaban.',
+  'Sampaikan poin utama dengan kata kerja aktif, kemudian jelaskan hubungan sebab dan akibat jika didukung bahan.',
+];
 const stringSchema = { type: 'string' };
 const textListSchema = { type: 'array', items: stringSchema };
 const captionSchema = {
@@ -64,7 +74,7 @@ const actions = {
     instruction: [
       'Tulis penjelasan untuk satu gambar jawaban Post-Test.',
       imageWritingStyle,
-      'Baca pertanyaan Post-Test yang disertakan dan pahami apa yang diminta. Jawab bagian pertanyaan yang didukung gambar, lalu jelaskan kaitannya dengan detail yang terlihat, seperti langkah yang ditampilkan, nilai keluaran, atau kondisi yang diuji.',
+      'Baca pertanyaan Post-Test yang disertakan dan pahami apa yang diminta. Jawaban harus mencakup bagian pertanyaan yang didukung gambar dan menjelaskan kaitannya dengan detail yang terlihat, seperti langkah yang ditampilkan, nilai keluaran, atau kondisi yang diuji.',
       'Gunakan ringkasan modul untuk menjelaskan konsep yang relevan. Jika gambar hanya menjawab sebagian pertanyaan atau tidak relevan, sebutkan bagian yang belum bisa dipastikan dan set needsReview menjadi true. Hindari mengulang pertanyaan atau menebak hasil yang tidak terlihat.',
     ].join(' '),
     schema: captionSchema,
@@ -189,19 +199,31 @@ function validFileSignature(bytes: Buffer, mime: string) {
   }
 }
 
-async function generate(request: Request, action: AiAction, apiKey: string, file: File | null, context: string, moduleContext: string) {
+async function generate(
+  request: Request, action: AiAction, apiKey: string, file: File | null, context: string, moduleContext: string,
+  { userId, draftNonce }: { userId: string; draftNonce: string | null },
+) {
   const contextLabel = action === 'posttest' ? 'Pertanyaan Post-Test untuk gambar ini' : 'Konteks soal atau materi';
-  const parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[] = [{
-    text: [
-      actions[action].instruction,
-      context && `${contextLabel}:\n${context}`,
-      moduleContext && `Ringkasan modul pertemuan:\n${moduleContext}`,
-    ].filter(Boolean).join('\n\n'),
-  }];
+  const prompt = [
+    actions[action].instruction,
+    context && `${contextLabel}:\n${context}`,
+    moduleContext && `Ringkasan modul pertemuan:\n${moduleContext}`,
+  ].filter(Boolean).join('\n\n');
+  const textPart = { text: prompt };
+  const parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[] = [textPart];
+  const variationHash = action === 'module' ? null : createHash('sha256').update(
+    JSON.stringify([userId, draftNonce ?? randomBytes(16).toString('hex'), prompt]),
+  );
   if (file) {
     const bytes = Buffer.from(await file.arrayBuffer());
     if (!validFileSignature(bytes, file.type)) throw new AiError(415, 'Isi file tidak sesuai dengan format yang dipilih.');
+    variationHash?.update(bytes);
     parts.push({ inlineData: { mimeType: file.type, data: bytes.toString('base64') } });
+  }
+  const variation = variationHash?.digest();
+  if (variation) {
+    const phrasing = phrasingVariations[variation[4] % phrasingVariations.length];
+    textPart.text += `\n\nVariasi redaksi untuk jawaban, penjelasan gambar, atau Feedback: ${phrasing} Sesuaikan susunan kalimat dan pilihan kata dengan tugas. Pertahankan fakta, angka, istilah teknis, kesimpulan, dan format yang diminta. Gunakan informasi yang didukung bahan.`;
   }
   const config = actions[action];
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${REPORT_AI_MODEL}:generateContent`, {
@@ -216,6 +238,7 @@ async function generate(request: Request, action: AiAction, apiKey: string, file
       },
       contents: [{ parts }],
       generationConfig: {
+        ...(variation && { seed: variation.readUInt32BE(0) & 0x7fffffff }),
         responseMimeType: 'application/json',
         responseJsonSchema: config.schema,
         maxOutputTokens: action === 'pretest' ? 8192 : action === 'module' ? 4096 : 2048,
@@ -254,8 +277,11 @@ export async function POST(request: Request) {
   const headers = { 'Cache-Control': 'no-store' };
   try {
     const access = await verifyReportAccess(request);
-    if (access === 401) throw new AiError(401, 'Sesi login berakhir. Masuk kembali untuk memakai Mode AI.');
-    if (access === 503) throw new AiError(503, 'Layanan login sedang bermasalah. Coba lagi sebentar.');
+    if (access.status !== 200) {
+      throw new AiError(access.status, access.status === 401
+        ? 'Sesi login berakhir. Masuk kembali untuk memakai Mode AI.'
+        : 'Layanan login sedang bermasalah. Coba lagi sebentar.');
+    }
 
     const form = await readUpload(request);
     const action = form.get('action');
@@ -268,6 +294,10 @@ export async function POST(request: Request) {
     }
     const context = form.get('context') ?? '';
     const moduleContext = form.get('moduleContext') ?? '';
+    const draftNonce = form.get('draftNonce');
+    if (draftNonce !== null && (typeof draftNonce !== 'string' || !DRAFT_NONCE_PATTERN.test(draftNonce))) {
+      throw new AiError(400, 'Permintaan AI tidak valid. Coba mulai proses lagi.');
+    }
     if (typeof context !== 'string' || context.length > 12000 ||
         typeof moduleContext !== 'string' || moduleContext.length > 12000 ||
         (type === 'hasil' && !moduleContext.trim()) || (type === 'posttest' && !context.trim()) ||
@@ -275,7 +305,7 @@ export async function POST(request: Request) {
       throw new AiError(400, 'Isi konteks modul atau pertanyaan terlebih dahulu.');
     }
     const file = type === 'feedback' ? null : checkMedia(form.get('file'), type);
-    const result = await generate(request, type, key, file, context, moduleContext);
+    const result = await generate(request, type, key, file, context, moduleContext, { userId: access.userId, draftNonce });
     return Response.json(result, { headers });
   } catch (error) {
     if (error instanceof AiError) return Response.json({ error: error.message }, { status: error.status, headers });

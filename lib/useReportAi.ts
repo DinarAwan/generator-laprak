@@ -52,7 +52,11 @@ async function prepareImage(file: File): Promise<File> {
 async function requestAi<T extends AiAction>(
   send: SessionFetch,
   action: T, key: string, file: File | null, signal: AbortSignal,
-  context = '', moduleContext = '',
+  { context = '', moduleContext = '', draftNonce }: {
+    context?: string;
+    moduleContext?: string;
+    draftNonce?: string;
+  } = {},
 ): Promise<AiResults[T]> {
   const attachment = file && action !== 'module' ? await prepareImage(file) : file;
   signal.throwIfAborted();
@@ -62,6 +66,7 @@ async function requestAi<T extends AiAction>(
   if (attachment) body.set('file', attachment);
   body.set('context', context);
   if (moduleContext) body.set('moduleContext', moduleContext);
+  if (draftNonce) body.set('draftNonce', draftNonce);
   const response = await send('/api/report-ai', {
     method: 'POST',
     body,
@@ -123,6 +128,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
   const latest = useRef(data);
   const active = useRef<AbortController | null>(null);
   const moduleCache = useRef<{ file: File; data: AiModuleResult } | null>(null);
+  const draftNonce = useRef<string | null>(null);
 
   useLayoutEffect(() => { latest.current = data; }, [data]);
   useEffect(() => () => { active.current?.abort(); }, [enabled]);
@@ -130,6 +136,14 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
     active.current?.abort();
   }, [key, moduleFile]);
   useLayoutEffect(() => () => { moduleCache.current = null; }, [moduleFile]);
+
+  function getDraftNonce() {
+    if (!draftNonce.current) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      draftNonce.current = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+    return draftNonce.current;
+  }
 
   const cancel = () => active.current?.abort();
   async function getModule(signal: AbortSignal) {
@@ -176,8 +190,11 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
       const moduleDetails = await getModule(signal);
       signal.throwIfAborted();
       setStatus({ text: 'Membaca lembar Pre-Test…' });
-      const result = await requestAi(fetchWithSession, 'pretest', key, file, signal,
-        [cover.mata_praktikum, cover.materi].filter(Boolean).join('\n'), moduleDetails?.context);
+      const result = await requestAi(fetchWithSession, 'pretest', key, file, signal, {
+        context: [cover.mata_praktikum, cover.materi].filter(Boolean).join('\n'),
+        moduleContext: moduleDetails?.context,
+        draftNonce: getDraftNonce(),
+      });
       signal.throwIfAborted();
       if (!result.questions.length) throw new Error(result.warnings.join(' ') || 'Tidak ada soal yang terbaca. Coba unggah foto yang lebih jelas.');
       if (latest.current.preTest !== preTest || latest.current.preTestSheet?.file !== file) {
@@ -211,7 +228,9 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
       signal.throwIfAborted();
       setStatus({ text: `Memproses gambar ${index + 1} dari ${jobs.length}…` });
       try {
-        const result = await requestAi(fetchWithSession, action, key, job.file, signal, context(job), moduleContext);
+        const result = await requestAi(fetchWithSession, action, key, job.file, signal, {
+          context: context(job), moduleContext, draftNonce: getDraftNonce(),
+        });
         signal.throwIfAborted();
         if (!apply(job, result)) {
           notes.push(`${job.label} berubah saat diproses.`);
@@ -357,7 +376,9 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
       const moduleDetails = await getModule(signal);
       signal.throwIfAborted();
       setStatus({ text: 'Menulis feedback praktikum…' });
-      const result = await requestAi(fetchWithSession, 'feedback', key, null, signal, context, moduleDetails?.context);
+      const result = await requestAi(fetchWithSession, 'feedback', key, null, signal, {
+        context, moduleContext: moduleDetails?.context, draftNonce: getDraftNonce(),
+      });
       signal.throwIfAborted();
       if (latest.current.feedback !== report.feedback) {
         throw new Error('Feedback berubah selama proses. Isian terbaru dipertahankan.');
