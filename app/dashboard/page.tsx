@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
 import LiveCanvas from '@/components/LiveCanvas';
 import FormPanel from '@/components/FormPanel';
+import DashboardGuide from '@/components/DashboardGuide';
 import PaymentModal from '@/components/PaymentModal';
 import { AiModuleMenu, GeminiKeyMenu } from '@/components/ReportAiControls';
 import type { GeminiKeyMenuHandle } from '@/components/ReportAiControls';
 import { createInitialFormData } from '@/lib/types';
 import type { FormData as LaprakFormData } from '@/lib/types';
 import { useDashboardTheme } from '@/lib/dashboardTheme';
+import { useGeminiCredential } from '@/lib/useGeminiCredential';
 import { Download, LogOut, Crown, FileText, Loader2, Moon, PenLine, Sparkles, Sun } from 'lucide-react';
 import { exportToWord } from '@/lib/exportToWord';
 import Image from 'next/image';
@@ -22,15 +24,15 @@ const MODE_SWITCH_MS = 190;
 export default function DashboardPage() {
   const { user, profile, loading, signOut } = useAuth();
   const [theme, setTheme] = useDashboardTheme();
+  const credential = useGeminiCredential(user?.id);
   const router = useRouter();
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [draft, setDraft] = useState<LaprakFormData>(() => createInitialFormData('', ''));
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [hasEdited, setHasEdited] = useState(false);
   const [hasEditedName, setHasEditedName] = useState(false);
-  const [aiMode, setAiMode] = useState(false);
+  const [aiMode, setAiMode] = useState(true);
   const [modeTransition, setModeTransition] = useState<'ai' | 'manual' | null>(null);
-  const [credential, setCredential] = useState<{ userId: string; key: string } | null>(null);
   const [moduleSelection, setModuleSelection] = useState<{ userId: string; file: File } | null>(null);
   const keyMenu = useRef<GeminiKeyMenuHandle>(null);
 
@@ -124,7 +126,7 @@ export default function DashboardPage() {
   }
 
   if (!user) return null;
-  const aiKey = credential?.userId === user.id ? credential.key : '';
+  const aiKey = credential.key;
   const aiModule = moduleSelection?.userId === user.id ? moduleSelection.file : null;
 
   return (
@@ -157,9 +159,12 @@ export default function DashboardPage() {
               onChange={(file) => setModuleSelection(file ? { userId: user.id, file } : null)}
             />}
             {aiMode && <GeminiKeyMenu
+              key={user.id}
               ref={keyMenu}
               hasKey={Boolean(aiKey)}
-              onConfigure={(key) => setCredential(key ? { userId: user.id, key } : null)}
+              saved={credential.saved}
+              storageError={credential.error}
+              onConfigure={credential.configure}
             />}
             <button
               type="button"
@@ -191,6 +196,8 @@ export default function DashboardPage() {
             <Sun aria-hidden="true" className={`relative size-4 ${isDark ? '' : 'text-amber-700'}`} />
             <Moon aria-hidden="true" className={`relative size-4 ${isDark ? 'text-blue-500' : ''}`} />
           </button>
+
+          <DashboardGuide key={user.id} userId={user.id} />
 
           <button
             onClick={handleDownloadWord}
@@ -225,7 +232,7 @@ export default function DashboardPage() {
               <p className="text-[10px] text-gray-400">{profile?.nim}</p>
             </div>
             <button
-              onClick={() => { setCredential(null); setModuleSelection(null); void signOut(); }}
+              onClick={() => { credential.clearTemporary(); setModuleSelection(null); void signOut(); }}
               className="p-2 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
               title="Logout"
             >

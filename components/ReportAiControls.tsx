@@ -50,7 +50,9 @@ export interface GeminiKeyMenuHandle {
 
 interface GeminiKeyMenuProps {
   hasKey: boolean;
-  onConfigure: (key: string) => void;
+  saved: boolean;
+  storageError?: string;
+  onConfigure: (key: string, remember: boolean) => boolean;
   ref?: Ref<GeminiKeyMenuHandle>;
 }
 
@@ -119,23 +121,26 @@ export function AiModuleMenu({ file, onChange }: { file: File | null; onChange: 
   );
 }
 
-export function GeminiKeyMenu({ hasKey, onConfigure, ref }: GeminiKeyMenuProps) {
+export function GeminiKeyMenu({ hasKey, saved, storageError, onConfigure, ref }: GeminiKeyMenuProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [invalidKey, setInvalidKey] = useState(false);
+  const [remember, setRemember] = useState(true);
   useImperativeHandle(ref, () => ({
     changeKey() {
       if (!dialog.current || dialog.current.open) return;
       setEditing(hasKey);
+      setRemember(!hasKey || saved);
       dialog.current.showModal();
     },
-  }), [hasKey]);
+  }), [hasKey, saved]);
 
   const reset = () => {
     setEditing(false);
     setValue('');
     setInvalidKey(false);
+    setRemember(true);
   };
 
   return (
@@ -144,7 +149,10 @@ export function GeminiKeyMenu({ hasKey, onConfigure, ref }: GeminiKeyMenuProps) 
         type="button"
         aria-haspopup="dialog"
         aria-label={hasKey ? 'Pengaturan API Gemini' : 'Masukkan API Gemini'}
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          setRemember(!hasKey || saved);
+          dialog.current?.showModal();
+        }}
         className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-purple-50 px-2 text-xs font-semibold text-purple-700 hover:bg-purple-100 focus-visible:outline-purple-500"
       >
         {hasKey ? <Check className="size-4" aria-hidden="true" /> : <KeyRound className="size-4" aria-hidden="true" />}
@@ -170,8 +178,9 @@ export function GeminiKeyMenu({ hasKey, onConfigure, ref }: GeminiKeyMenuProps) 
               setInvalidKey(true);
               return;
             }
-            onConfigure(key);
-            dialog.current?.close();
+            const success = onConfigure(key, remember);
+            reset();
+            if (success) dialog.current?.close();
           }} className="space-y-1.5">
             <label htmlFor="gemini-key" className="block text-xs font-semibold text-purple-700">Gemini API key</label>
             <div className="flex flex-wrap items-center gap-2">
@@ -194,19 +203,24 @@ export function GeminiKeyMenu({ hasKey, onConfigure, ref }: GeminiKeyMenuProps) 
               {hasKey && <button type="button" onClick={reset} className="text-xs text-gray-600 underline">Batal</button>}
             </div>
             {invalidKey && <p id="gemini-key-error" role="alert" className="text-xs text-red-600">Salin API key lengkap dari Google AI Studio dan tempel tanpa spasi di tengah.</p>}
+            <label className="flex items-center gap-2 pt-2 text-xs font-medium text-gray-700">
+              <input type="checkbox" className="size-4 accent-purple-600" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+              Ingat API key di browser ini
+            </label>
             <p className="text-xs text-gray-600">
-              Key berlaku selama sesi ini. Saat kamu menjalankan AI, bahan yang dipilih dikirim ke Google Gemini dengan kuota proyek kamu.
+              Matikan pilihan ini jika kamu hanya ingin memakai key untuk sesi ini. Saat AI dijalankan, bahan yang dipilih dikirim ke Google Gemini dengan kuota proyek kamu.
             </p>
           </form>
         ) : (
           <div className="space-y-3 text-sm">
-            <span className="font-semibold text-purple-700">Gemini API key tersedia untuk sesi ini</span>
-            <div className="flex gap-3">
-              <button type="button" onClick={() => setEditing(true)} className="rounded-lg border border-gray-200 px-3 py-1.5 text-gray-700 hover:bg-gray-100">Ganti API key</button>
-              <button type="button" onClick={() => { onConfigure(''); dialog.current?.close(); }} className="rounded-lg px-3 py-1.5 text-red-600 hover:bg-red-50">Lepas API key</button>
+            <span className="font-semibold text-purple-700">{saved ? 'Gemini API key tersimpan di browser ini' : 'Gemini API key tersedia untuk sesi ini'}</span>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={() => { setRemember(saved); setEditing(true); }} className="rounded-lg border border-gray-200 px-3 py-1.5 text-gray-700 hover:bg-gray-100">Ganti API key</button>
+              <button type="button" onClick={() => { if (onConfigure('', false)) dialog.current?.close(); }} className="rounded-lg px-3 py-1.5 text-red-600 hover:bg-red-50">Lepas API key</button>
             </div>
           </div>
         )}
+        {storageError && <p role="status" className="text-xs text-gray-600">{storageError}</p>}
       </dialog>
     </>
   );
