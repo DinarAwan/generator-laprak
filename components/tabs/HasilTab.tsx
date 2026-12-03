@@ -189,7 +189,7 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
                 key={ss.id}
                 className="bg-gray-50 rounded-xl p-4 border border-gray-100 space-y-3 relative group"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-gray-500">
                     Implementasi {index + 1}
                   </span>
@@ -247,8 +247,8 @@ export default function HasilTab({ data, onChange, ai }: HasilTabProps) {
                       Upload Screenshot
                     </label>
                     <label className="flex items-center gap-2 px-3 py-2 border border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-amber-400 hover:bg-amber-50/50 transition-all">
-                      <ImagePlus className="w-4 h-4 text-gray-400" />
-                      <span className="text-sm text-gray-500">
+                      <ImagePlus className="h-4 w-4 shrink-0 text-gray-400" />
+                      <span className="min-w-0 break-words text-sm text-gray-500">
                         {ss.file ? ss.file.name : 'Pilih gambar...'}
                       </span>
                       <input

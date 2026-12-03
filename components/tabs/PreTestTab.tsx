@@ -86,8 +86,8 @@ export default function PreTestTab({ data, onChange, sheet, onSheetChange, ai }:
         {PRE_TEST_SHEET_LABEL} {!ai && <span className="font-normal text-gray-500">(opsional)</span>}
       </h4>
       <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-600 hover:border-emerald-400">
-        <ImagePlus className="h-4 w-4" aria-hidden="true" />
-        {sheetData.file?.name || 'Pilih gambar lembar Pre-Test'}
+        <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-words">{sheetData.file?.name || 'Pilih gambar lembar Pre-Test'}</span>
         <input
           type="file"
           aria-label="Gambar lembar Pre-Test"
@@ -162,7 +162,7 @@ export default function PreTestTab({ data, onChange, sheet, onSheetChange, ai }:
               {data.length > 1 && (
                 <button
                   onClick={() => removeSoal(index)}
-                  className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100"
+                  className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -263,8 +263,8 @@ export default function PreTestTab({ data, onChange, sheet, onSheetChange, ai }:
                     Upload Screenshot
                   </label>
                   <label className="flex items-center gap-2 px-3 py-2 border border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-emerald-400 hover:bg-emerald-50/50 transition-all">
-                    <ImagePlus className="w-4 h-4 text-gray-400" />
-                    <span className="text-sm text-gray-500">
+                    <ImagePlus className="h-4 w-4 shrink-0 text-gray-400" />
+                    <span className="min-w-0 break-words text-sm text-gray-500">
                       {soal.gambar ? soal.gambar.name : 'Pilih gambar...'}
                     </span>
                     <input

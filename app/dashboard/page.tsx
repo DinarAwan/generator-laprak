@@ -3,9 +3,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
-import LiveCanvas from '@/components/LiveCanvas';
-import FormPanel from '@/components/FormPanel';
+import DashboardPreview from '@/components/DashboardPreview';
+import FormPanel, { reportTabs } from '@/components/FormPanel';
+import type { ReportTabId } from '@/components/FormPanel';
 import DashboardGuide from '@/components/DashboardGuide';
+import type { DashboardGuideHandle } from '@/components/DashboardGuide';
 import PaymentModal from '@/components/PaymentModal';
 import { AiModuleMenu, GeminiKeyMenu } from '@/components/ReportAiControls';
 import type { GeminiKeyMenuHandle } from '@/components/ReportAiControls';
@@ -13,7 +15,7 @@ import { createInitialFormData } from '@/lib/types';
 import type { FormData as LaprakFormData } from '@/lib/types';
 import { useDashboardTheme } from '@/lib/dashboardTheme';
 import { useGeminiCredential } from '@/lib/useGeminiCredential';
-import { Download, LogOut, Crown, FileText, Loader2, Moon, PenLine, Sparkles, Sun } from 'lucide-react';
+import { BookOpen, ChevronDown, Download, Eye, LogOut, Crown, FileText, Loader2, Moon, PenLine, Sparkles, Sun, X } from 'lucide-react';
 import { exportToWord } from '@/lib/exportToWord';
 import Image from 'next/image';
 import './dashboard.css';
@@ -32,9 +34,42 @@ export default function DashboardPage() {
   const [hasEdited, setHasEdited] = useState(false);
   const [hasEditedName, setHasEditedName] = useState(false);
   const [aiMode, setAiMode] = useState(true);
+  const [mobileView, setMobileView] = useState<'editor' | 'preview'>('editor');
+  const [activeTab, setActiveTab] = useState<ReportTabId>('cover');
   const [modeTransition, setModeTransition] = useState<'ai' | 'manual' | null>(null);
   const [moduleSelection, setModuleSelection] = useState<{ userId: string; file: File } | null>(null);
   const keyMenu = useRef<GeminiKeyMenuHandle>(null);
+  const guide = useRef<DashboardGuideHandle>(null);
+  const settingsMenu = useRef<HTMLDialogElement>(null);
+  const dashboard = useRef<HTMLDivElement>(null);
+  const downloadDialog = useRef<HTMLDialogElement>(null);
+  const dashboardReady = !loading && Boolean(user);
+
+  useEffect(() => {
+    const element = dashboard.current;
+    const viewport = window.visualViewport;
+    if (!dashboardReady || !element || !viewport) return;
+
+    const syncHeight = () => {
+      const heightDifference = window.innerHeight - viewport.height;
+      const isUnzoomed = Math.abs(viewport.scale - 1) < 0.01;
+      const editing = document.activeElement?.matches('#dashboard-editor input, #dashboard-editor textarea');
+      element.toggleAttribute('data-keyboard-open', Boolean(editing && isUnzoomed && heightDifference > 100));
+      if (isUnzoomed && heightDifference > 4) {
+        element.style.setProperty('--dashboard-visible-height', `${viewport.height}px`);
+      } else {
+        element.style.removeProperty('--dashboard-visible-height');
+      }
+    };
+
+    syncHeight();
+    viewport.addEventListener('resize', syncHeight);
+    return () => {
+      viewport.removeEventListener('resize', syncHeight);
+      element.removeAttribute('data-keyboard-open');
+      element.style.removeProperty('--dashboard-visible-height');
+    };
+  }, [dashboardReady]);
 
   useEffect(() => {
     if (!modeTransition) return;
@@ -97,6 +132,14 @@ export default function DashboardPage() {
 
   const isPremium = profile?.status_langganan === 'premium';
   const isDark = theme === 'dark';
+  const toggleTheme = () => setTheme(isDark ? 'light' : 'dark');
+
+  function handleSignOut() {
+    settingsMenu.current?.close();
+    credential.clearTemporary();
+    setModuleSelection(null);
+    void signOut();
+  }
 
   const handleDownloadPDF = () => {
     window.print();
@@ -116,7 +159,7 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div data-theme={theme} className="dashboard h-screen flex items-center justify-center bg-gray-50">
+      <div data-theme={theme} className="dashboard dashboard-frame flex items-center justify-center bg-gray-50">
         <div className="dashboard-chrome flex flex-col items-center gap-3">
           <div className="animate-spin w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full" />
           <p className="text-sm text-gray-400">Memuat...</p>
@@ -130,11 +173,22 @@ export default function DashboardPage() {
   const aiModule = moduleSelection?.userId === user.id ? moduleSelection.file : null;
 
   return (
-    <div data-theme={theme} className="dashboard h-screen flex flex-col overflow-hidden bg-gray-100">
+    <div ref={dashboard} data-theme={theme} data-mobile-view={mobileView} className="dashboard dashboard-frame flex flex-col overflow-hidden bg-gray-100">
       {/* Top Bar */}
-      <header className="dashboard-chrome dashboard-surface flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-2 py-2 sm:h-14 sm:flex-nowrap sm:px-5 sm:py-0 no-print z-10">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <div className="w-8 h-8 shrink-0 items-center justify-center">
+      <header className="dashboard-header dashboard-chrome dashboard-surface no-print z-10 flex shrink-0 items-center justify-between gap-1 border-b border-gray-200 py-1 lg:min-h-14 lg:gap-3 lg:px-5">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 lg:mr-auto">
+          <button
+            type="button"
+            aria-label="Menu Auto-Laprak"
+            aria-haspopup="dialog"
+            title="Menu Auto-Laprak"
+            onClick={() => settingsMenu.current?.showModal()}
+            className="relative grid size-11 shrink-0 place-items-center rounded-lg hover:bg-gray-100 focus-visible:outline-blue-500 lg:hidden"
+          >
+            <Image src="/uad.png" alt="" width={30} height={30} className="size-[30px]" />
+            <ChevronDown aria-hidden="true" className="dashboard-surface absolute bottom-0.5 right-0.5 size-3.5 rounded-full border border-gray-200 text-gray-700" />
+          </button>
+          <div className="hidden size-8 shrink-0 lg:block">
             <Image
               src="/uad.png"
               alt="Auto-Laprak Logo"
@@ -143,17 +197,47 @@ export default function DashboardPage() {
               className="w-8 h-8"
             />
           </div>
-          <h1 className="truncate text-sm font-bold text-gray-800">Laporan Praktikum UAD</h1>
+          <h1 className="sr-only truncate text-sm font-bold text-gray-800 min-[420px]:not-sr-only">
+            <span className="sm:hidden">Auto-Laprak</span>
+            <span className="hidden sm:inline">Laporan Praktikum UAD</span>
+          </h1>
           {isPremium && (
-            <span className="flex items-center gap-1 px-2 py-0.5 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-full text-xs font-medium text-amber-700">
+            <span className="hidden items-center gap-1 px-2 py-0.5 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-full text-xs font-medium text-amber-700 xl:flex">
               <Crown className="w-3 h-3" />
               Premium
             </span>
           )}
         </div>
 
-        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:shrink-0 sm:flex-nowrap sm:gap-3">
-          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+        <dialog
+          ref={settingsMenu}
+          aria-labelledby="dashboard-menu-title"
+          onClick={(event) => {
+            if (event.target !== event.currentTarget) return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close();
+          }}
+          className="dashboard-surface fixed left-3 top-14 m-0 max-h-[calc(100dvh-4rem)] w-[calc(100%-1.5rem)] max-w-72 overflow-y-auto rounded-xl border border-gray-200 p-2 text-gray-900 shadow-xl backdrop:bg-black/35"
+        >
+          <div className="flex min-w-0 items-center justify-between gap-2 px-2">
+            <h2 id="dashboard-menu-title" className="truncate text-sm font-semibold">{profile?.nama_lengkap || user.email}</h2>
+            <button type="button" aria-label="Tutup menu" onClick={() => settingsMenu.current?.close()} className="grid size-11 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-gray-100">
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+          <button type="button" role="switch" aria-label="Tema gelap" aria-checked={isDark} onClick={toggleTheme} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100">
+            {isDark ? <Moon aria-hidden="true" className="size-4" /> : <Sun aria-hidden="true" className="size-4" />}
+            Tema gelap <span aria-hidden="true" className="ml-auto text-xs text-gray-600">{isDark ? 'Aktif' : 'Nonaktif'}</span>
+          </button>
+          <button type="button" aria-haspopup="dialog" onClick={() => { settingsMenu.current?.close(); guide.current?.open(); }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100">
+            <BookOpen aria-hidden="true" className="size-4" /> Panduan penggunaan
+          </button>
+          <button type="button" onClick={handleSignOut} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-medium text-red-600 hover:bg-red-50">
+            <LogOut aria-hidden="true" className="size-4" /> Keluar
+          </button>
+        </dialog>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1 lg:ml-0 lg:gap-3">
             {aiMode && <AiModuleMenu
               file={aiModule}
               onChange={(file) => setModuleSelection(file ? { userId: user.id, file } : null)}
@@ -173,37 +257,56 @@ export default function DashboardPage() {
               aria-checked={aiMode}
               aria-disabled={Boolean(modeTransition)}
               onClick={toggleMode}
-              className="inline-flex gap-0.5 rounded-full border border-gray-200 bg-gray-100 p-0.5 text-xs font-semibold text-gray-600 focus-visible:outline-blue-500"
+              className="inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-full border border-gray-200 bg-gray-100 p-0.5 text-xs font-semibold text-gray-600 focus-visible:outline-blue-500 lg:min-h-0"
             >
               <span className={`rounded-full px-2 py-1 ${aiMode ? '' : 'dashboard-surface text-gray-900 shadow-sm'}`}>Manual</span>
               <span className={`rounded-full px-2 py-1 ${aiMode ? 'bg-purple-100 text-purple-700' : ''}`}>AI</span>
             </button>
           </div>
 
+        <div className="flex shrink-0 items-center justify-end gap-1 lg:gap-3">
           <button
             type="button"
             role="switch"
             aria-label="Tema gelap"
             aria-checked={isDark}
             title={isDark ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
-            onClick={() => setTheme(isDark ? 'light' : 'dark')}
-            className="relative inline-grid h-8 w-14 grid-cols-2 place-items-center rounded-full border border-gray-200 bg-gray-100 text-gray-500 hover:border-gray-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+            onClick={toggleTheme}
+            className="relative hidden h-8 w-14 grid-cols-2 place-items-center rounded-full border border-gray-200 bg-gray-100 text-gray-500 hover:border-gray-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 lg:inline-grid"
           >
             <span
               aria-hidden="true"
-              className={`absolute top-1/2 left-px size-6 -translate-y-1/2 rounded-full border border-gray-200 dashboard-surface shadow-sm transition-transform motion-reduce:transition-none ${isDark ? 'translate-x-7' : ''}`}
+              className={`absolute top-1/2 left-px hidden size-6 -translate-y-1/2 rounded-full border border-gray-200 dashboard-surface shadow-sm transition-transform motion-reduce:transition-none lg:block ${isDark ? 'translate-x-7' : ''}`}
             />
-            <Sun aria-hidden="true" className={`relative size-4 ${isDark ? '' : 'text-amber-700'}`} />
-            <Moon aria-hidden="true" className={`relative size-4 ${isDark ? 'text-blue-500' : ''}`} />
+            <Sun aria-hidden="true" className={`relative size-4 ${isDark ? 'hidden lg:block' : 'text-amber-700'}`} />
+            <Moon aria-hidden="true" className={`relative size-4 ${isDark ? 'text-blue-500' : 'hidden lg:block'}`} />
           </button>
 
-          <DashboardGuide key={user.id} userId={user.id} />
+          <DashboardGuide key={user.id} ref={guide} userId={user.id} />
+
+          <button type="button" aria-label="Unduh" title="Unduh laporan" aria-haspopup="dialog" onClick={() => downloadDialog.current?.showModal()} className="grid size-11 shrink-0 place-items-center rounded-lg bg-blue-600 text-white hover:bg-blue-700 lg:hidden">
+            <Download aria-hidden="true" className="size-[18px]" />
+          </button>
+          <dialog ref={downloadDialog} aria-labelledby="dashboard-download-title" className="dashboard-surface m-auto w-[calc(100%-2rem)] max-w-sm space-y-3 rounded-2xl border border-gray-200 p-4 text-gray-900 shadow-xl backdrop:bg-black/60">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="dashboard-download-title" className="text-base font-semibold">Unduh laporan</h2>
+              <button type="button" aria-label="Tutup pilihan unduh" onClick={() => downloadDialog.current?.close()} className="grid size-11 place-items-center rounded-lg text-gray-600 hover:bg-gray-100">
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <button type="button" onClick={() => { downloadDialog.current?.close(); handleDownloadPDF(); }} className="flex min-h-12 w-full items-center gap-2 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700">
+              <Download aria-hidden="true" className="size-4" /> Unduh PDF
+            </button>
+            <button type="button" disabled={isExportingWord} onClick={() => { downloadDialog.current?.close(); void handleDownloadWord(); }} className="flex min-h-12 w-full items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50">
+              <FileText aria-hidden="true" className="size-4" /> {isExportingWord ? 'Menyiapkan Word…' : 'Unduh Word'}
+            </button>
+          </dialog>
 
           <button
             onClick={handleDownloadWord}
             disabled={isExportingWord}
             aria-label="Unduh Word"
-            className="flex items-center gap-2 px-2.5 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.97] dashboard-surface border border-gray-200 text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50"
+            className="hidden items-center gap-2 whitespace-nowrap px-3 py-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.97] dashboard-surface border border-gray-200 text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50 lg:flex xl:px-4"
           >
             {isExportingWord ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -216,55 +319,72 @@ export default function DashboardPage() {
           <button
             onClick={handleDownloadPDF}
             aria-label="Unduh PDF"
-            className="flex items-center gap-2 px-2.5 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.97] bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30"
+            className="hidden items-center gap-2 whitespace-nowrap px-3 py-2 rounded-lg text-sm font-semibold transition-all active:scale-[0.97] bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 lg:flex xl:px-4"
           >
             <Download className="w-4 h-4" />
             <span className="hidden sm:inline">Unduh PDF</span>
           </button>
 
-          <div className="hidden sm:block w-px h-6 bg-gray-200" />
+        </div>
 
-          <div className="flex items-center gap-2">
-            <div className="text-right hidden sm:block">
-              <p className="text-xs font-medium text-gray-700">
+          <div className="hidden min-w-0 items-center justify-end gap-2 border-l border-gray-200 pl-2 lg:flex">
+            <div className="hidden min-w-0 text-right lg:block xl:max-w-40 lg:max-w-28">
+              <p className="truncate text-xs font-medium text-gray-700">
                 {profile?.nama_lengkap || user.email}
               </p>
               <p className="text-[10px] text-gray-400">{profile?.nim}</p>
             </div>
             <button
-              onClick={() => { credential.clearTemporary(); setModuleSelection(null); void signOut(); }}
-              className="p-2 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
-              title="Logout"
+              onClick={handleSignOut}
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-500 transition-colors lg:size-8"
+              aria-label="Keluar"
+              title="Keluar"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
-        </div>
       </header>
 
-      {/* Split Screen */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Panel Kiri — Live Canvas (60%) */}
-        <div className="dashboard-desk w-[60%] bg-gray-100 overflow-y-auto p-8 flex justify-center no-print-hide">
-          <div className="a4-wrapper">
-            <LiveCanvas data={formData} />
-          </div>
+      <div className="dashboard-view-picker dashboard-chrome dashboard-surface no-print grid shrink-0 grid-cols-2 gap-2 border-b border-gray-200 px-3 py-1.5 lg:hidden">
+        <div role="group" aria-label="Tampilan laporan" className="grid grid-cols-[0.8fr_1.2fr] gap-0.5 rounded-xl bg-gray-100 p-0.5">
+          <button type="button" aria-label="Edit laporan" aria-pressed={mobileView === 'editor'} aria-controls="dashboard-editor" onClick={() => setMobileView('editor')} className="dashboard-view-button flex min-h-10 items-center justify-center gap-1 rounded-lg px-1 text-xs font-semibold text-gray-600">
+            <PenLine aria-hidden="true" className="size-3.5 shrink-0" /> Edit
+          </button>
+          <button type="button" aria-pressed={mobileView === 'preview'} aria-controls="dashboard-preview" onClick={() => setMobileView('preview')} className="dashboard-view-button flex min-h-10 items-center justify-center gap-1 rounded-lg px-1 text-xs font-semibold text-gray-600">
+            <Eye aria-hidden="true" className="size-3.5 shrink-0" /> Pratinjau
+          </button>
         </div>
+        <select
+          aria-label="Bagian laporan"
+          aria-controls="dashboard-editor"
+          value={activeTab}
+          onChange={(event) => {
+            setActiveTab(event.target.value as ReportTabId);
+            setMobileView('editor');
+          }}
+          className="dashboard-surface h-11 w-full min-w-0 rounded-lg border border-gray-200 px-2 text-base font-medium text-gray-800"
+        >
+          {reportTabs.map(({ id, label }) => <option key={id} value={id}>{id === 'daftar' ? 'Daftar Isi' : label}</option>)}
+        </select>
+      </div>
 
-        {/* Divider */}
-        <div className="dashboard-chrome w-px bg-gray-200 shrink-0 no-print" />
+      <main className="dashboard-workspace min-h-0 flex-1 overflow-hidden">
+        <section id="dashboard-preview" aria-label="Pratinjau laporan" className="dashboard-preview flex min-h-0 min-w-0 flex-col">
+          <DashboardPreview data={formData} />
+        </section>
 
-        {/* Panel Kanan — Form Workspace (40%) */}
-        <div className="dashboard-chrome w-[40%] dashboard-surface overflow-hidden no-print flex flex-col">
+        <section id="dashboard-editor" aria-label="Editor laporan" className="dashboard-editor dashboard-chrome dashboard-surface no-print flex min-h-0 min-w-0 flex-col overflow-hidden lg:border-l lg:border-gray-200">
           {hasEdited && (
-            <p className="shrink-0 bg-amber-50 px-4 py-2 text-xs text-amber-900" role="status">
-              Draf belum disimpan. Jika halaman dimuat ulang, Anda harus mengisi laporan dari awal.
+            <p className="shrink-0 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 lg:px-4 lg:py-2" role="status">
+              Draf belum disimpan. Jangan muat ulang halaman.
             </p>
           )}
           <div className="min-h-0 flex-1">
             <FormPanel
               key={user.id}
               data={formData}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
               onChange={updateFormData}
               aiMode={aiMode}
               aiKey={aiKey}
@@ -276,8 +396,8 @@ export default function DashboardPage() {
               }}
             />
           </div>
-        </div>
-      </div>
+        </section>
+      </main>
 
       {/* Payment Modal */}
       <PaymentModal

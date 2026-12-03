@@ -5,10 +5,36 @@
 }
 
 @media screen {
+  .dashboard-frame {
+    --dashboard-height: 100vh;
+    height: var(--dashboard-visible-height, var(--dashboard-height));
+  }
+
+  .dashboard-header {
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+
+  .dashboard-workspace {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .dashboard-preview,
+  .dashboard-editor {
+    grid-area: 1 / 1;
+  }
+
   .dashboard .a4-wrapper {
-    --report-preview-scale: 0.65;
+    --report-preview-scale: calc(var(--report-fit-scale, 0.4) * var(--report-zoom, 1));
     width: calc(210mm * var(--report-preview-scale));
     transform: none;
+  }
+
+  .dashboard-view-button[aria-pressed="true"] {
+    background-color: var(--dashboard-surface, #fff);
+    color: var(--color-gray-900);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 13%);
   }
 
   .dashboard[data-theme="dark"] {
@@ -151,6 +177,56 @@
   .dashboard-mode-transition-icon svg {
     width: 2rem;
     height: 2rem;
+  }
+}
+
+@media screen and (width < 64rem) {
+  .dashboard[data-mobile-view="editor"] .dashboard-preview,
+  .dashboard[data-mobile-view="preview"] .dashboard-editor {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .dashboard-editor-scroll,
+  .dashboard-desk {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    scroll-padding: 1rem;
+  }
+
+  .dashboard-editor :is(textarea, select, input:not([type="file"], [type="checkbox"], [type="radio"])),
+  .dashboard-header input[type="password"] {
+    font-size: 1rem;
+  }
+
+  .dashboard-frame[data-keyboard-open] :is(.dashboard-header, .dashboard-view-picker) {
+    display: none;
+  }
+}
+
+@media screen and (min-width: 64rem) {
+  .dashboard-frame { height: var(--dashboard-height); }
+  .dashboard-header { padding-inline: 1.25rem; }
+  .dashboard-workspace { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .dashboard-preview { grid-column: 1; }
+  .dashboard-editor { grid-column: 2; }
+  .dashboard .a4-wrapper { --report-preview-scale: min(0.65, var(--report-fit-scale, 0.65)); }
+}
+
+@supports (height: 100dvh) {
+  .dashboard-frame { --dashboard-height: 100dvh; }
+}
+
+@media print {
+  .dashboard-frame,
+  .dashboard-workspace,
+  .dashboard-preview,
+  .dashboard-desk,
+  .dashboard-preview-track {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    width: auto;
   }
 }
 

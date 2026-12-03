@@ -111,18 +111,18 @@ export default function PostTestTab({ data, onChange, ai }: PostTestTabProps) {
     <div key={item.id} className="border border-gray-200 rounded-xl dashboard-surface p-4 space-y-3 relative group/item">
       <button
         onClick={() => removeJawabanItem(soalIndex, itemIndex)}
-        className="absolute top-3 right-3 p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors opacity-0 group-hover/item:opacity-100"
+        className="absolute right-3 top-3 rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 lg:opacity-0 lg:group-hover/item:opacity-100 lg:focus-visible:opacity-100"
         title="Hapus jawaban"
       >
         <Trash2 className="w-4 h-4" />
       </button>
 
-      <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg w-max pr-9">
+      <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg bg-gray-100 p-1 pr-8">
         {(['image', 'code', 'table'] as const).map((tipe) => (
           <button
             key={tipe}
             onClick={() => updateJawabanItem(soalIndex, itemIndex, 'tipe', tipe)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
+            className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-all sm:px-3 ${
               item.tipe === tipe ? 'dashboard-surface shadow-sm text-purple-700' : 'text-gray-500 hover:text-gray-700'
             }`}
           >
@@ -137,7 +137,7 @@ export default function PostTestTab({ data, onChange, ai }: PostTestTabProps) {
       {item.tipe === 'image' && (
         <div className="space-y-3">
           <div className="flex items-start gap-3">
-            <label className="flex items-center justify-center w-24 h-24 border-2 border-dashed border-gray-200 rounded-lg cursor-pointer hover:border-purple-400 hover:bg-purple-50/50 transition-all shrink-0">
+            <label className="flex size-16 shrink-0 cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-gray-200 transition-all hover:border-purple-400 hover:bg-purple-50/50 focus-within:border-purple-400 sm:size-24">
               {item.url ? (
                 <img src={item.url} alt="Preview" className="w-full h-full object-cover rounded-md" />
               ) : (
@@ -146,7 +146,8 @@ export default function PostTestTab({ data, onChange, ai }: PostTestTabProps) {
               <input
                 type="file"
                 accept={ai ? REPORT_IMAGE_ACCEPT : 'image/*'}
-                className="hidden"
+                className="sr-only"
+                aria-label={`Gambar jawaban soal ${soalIndex + 1}, lampiran ${itemIndex + 1}`}
                 onChange={(event) => {
                   const file = event.target.files?.[0] || null;
                   if (file) updateJawabanItem(soalIndex, itemIndex, 'file', file);
@@ -154,7 +155,7 @@ export default function PostTestTab({ data, onChange, ai }: PostTestTabProps) {
               />
             </label>
 
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <label className="block text-[10px] font-medium text-gray-500 mb-1">Judul Gambar</label>
               <ReportTextInput
                 value={item.judul}
@@ -272,7 +273,7 @@ export default function PostTestTab({ data, onChange, ai }: PostTestTabProps) {
                 {data.length > 1 && (
                   <button
                     onClick={() => removeSoal(index)}
-                    className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100"
+                    className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
                     title="Hapus soal"
                   >
                     <Trash2 className="w-4 h-4" />

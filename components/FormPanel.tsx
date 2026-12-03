@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { FormData as LaprakFormData } from '@/lib/types';
 import CoverTab from '@/components/tabs/CoverTab';
 import PreTestTab from '@/components/tabs/PreTestTab';
@@ -14,6 +14,8 @@ import { BookOpen, FlaskConical, BarChart3, ClipboardCheck, LayoutList, MessageS
 
 interface FormPanelProps {
   data: LaprakFormData;
+  activeTab: ReportTabId;
+  onTabChange: (tab: ReportTabId) => void;
   onChange: (data: LaprakFormData) => void;
   aiMode: boolean;
   aiKey: string;
@@ -22,16 +24,16 @@ interface FormPanelProps {
   updateDraft: UpdateReport;
 }
 
-const tabs = [
+export const reportTabs = [
   { id: 'cover', label: 'Cover', icon: BookOpen, color: 'blue' },
-  { id: 'daftar', label: 'Daftar', icon: LayoutList, color: 'cyan' },
+  { id: 'daftar', label: ' Daftar Isi \n (Opsional)', icon: LayoutList, color: 'cyan' },
   { id: 'pretest', label: 'Pre-Test', icon: FlaskConical, color: 'emerald' },
   { id: 'hasil', label: 'Hasil', icon: BarChart3, color: 'amber' },
   { id: 'posttest', label: 'Post-Test', icon: ClipboardCheck, color: 'purple' },
   { id: 'feedback', label: 'Feedback', icon: MessageSquareText, color: 'rose' },
 ] as const;
 
-type TabId = typeof tabs[number]['id'];
+export type ReportTabId = typeof reportTabs[number]['id'];
 
 const tabColors: Record<string, string> = {
   blue: 'bg-blue-50 text-blue-700 border-blue-500',
@@ -51,32 +53,38 @@ const tabInactiveColors: Record<string, string> = {
   rose: 'hover:bg-rose-50/50 hover:text-rose-600',
 };
 
-export default function FormPanel({ data, onChange, aiMode, aiKey, aiModule, onChangeAiKey, updateDraft }: FormPanelProps) {
-  const [activeTab, setActiveTab] = useState<TabId>('cover');
+export default function FormPanel({ data, activeTab, onTabChange, onChange, aiMode, aiKey, aiModule, onChangeAiKey, updateDraft }: FormPanelProps) {
   const [feedbackNote, setFeedbackNote] = useState('');
   const [showPreTestEditors, setShowPreTestEditors] = useState(false);
   const [showHasilEditors, setShowHasilEditors] = useState(false);
   const ai = useReportAi(aiMode, aiKey, aiModule, data, updateDraft);
+  const editor = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (editor.current) editor.current.scrollTop = 0;
+  }, [activeTab]);
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full min-h-0 flex flex-col">
       {/* Tab Navigation */}
-      <div className="flex border-b border-gray-100 px-2 pt-2 gap-1 shrink-0 overflow-x-auto">
-        {tabs.map((tab) => {
+      <div className="hidden border-b border-gray-100 px-2 pt-2 gap-1 shrink-0 overflow-x-auto lg:flex">
+        {reportTabs.map((tab) => {
           const isActive = activeTab === tab.id;
           const Icon = tab.icon;
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 transition-all whitespace-nowrap ${
+              onClick={() => onTabChange(tab.id)}
+              aria-pressed={isActive}
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 transition-all ${
+                tab.id === 'daftar' ? 'whitespace-pre-line' : 'whitespace-nowrap'
+              } ${
                 isActive
                   ? tabColors[tab.color]
                   : `border-transparent text-gray-400 ${tabInactiveColors[tab.color]}`
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              {tab.label}
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{tab.label.trim()}</span>
             </button>
           );
         })}
@@ -98,7 +106,7 @@ export default function FormPanel({ data, onChange, aiMode, aiKey, aiModule, onC
       )}
 
       {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto p-5">
+      <div ref={editor} className="dashboard-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5">
         {activeTab === 'cover' && (
           <CoverTab
             data={data.cover}

@@ -68,10 +68,11 @@ export function AiModuleMenu({ file, onChange }: { file: File | null; onChange: 
         aria-label={file ? 'Kelola modul PDF' : 'Unggah modul PDF'}
         title={file?.name ?? 'Unggah modul PDF'}
         onClick={() => dialog.current?.showModal()}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-purple-50 px-2 text-xs font-semibold text-purple-700 hover:bg-purple-100 focus-visible:outline-purple-500"
+        className="relative inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-purple-50 text-xs font-semibold text-purple-700 hover:bg-purple-100 focus-visible:outline-purple-500 lg:h-8 lg:w-auto lg:px-2"
       >
-        {file ? <Check className="size-4" aria-hidden="true" /> : <FileText className="size-4" aria-hidden="true" />}
-        <span className="hidden sm:inline">{file ? 'PDF dipilih' : 'Modul PDF'}</span>
+        <FileText className={`size-4 ${file ? 'lg:hidden' : ''}`} aria-hidden="true" />
+        {file && <Check className="absolute bottom-1 right-1 size-2.5 lg:static lg:size-4" aria-hidden="true" />}
+        <span className="hidden lg:inline">{file ? 'PDF dipilih' : 'Modul PDF'}</span>
       </button>
       <dialog
         ref={dialog}
@@ -149,14 +150,16 @@ export function GeminiKeyMenu({ hasKey, saved, storageError, onConfigure, ref }:
         type="button"
         aria-haspopup="dialog"
         aria-label={hasKey ? 'Pengaturan API Gemini' : 'Masukkan API Gemini'}
+        title={hasKey ? 'Pengaturan API Gemini' : 'Masukkan API Gemini'}
         onClick={() => {
           setRemember(!hasKey || saved);
           dialog.current?.showModal();
         }}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-purple-50 px-2 text-xs font-semibold text-purple-700 hover:bg-purple-100 focus-visible:outline-purple-500"
+        className="relative inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-purple-50 text-xs font-semibold text-purple-700 hover:bg-purple-100 focus-visible:outline-purple-500 lg:h-8 lg:w-auto lg:px-2"
       >
-        {hasKey ? <Check className="size-4" aria-hidden="true" /> : <KeyRound className="size-4" aria-hidden="true" />}
-        <span className="hidden sm:inline">{hasKey ? 'API Gemini' : 'Masukkan API'}</span>
+        <KeyRound className={`size-4 ${hasKey ? 'lg:hidden' : ''}`} aria-hidden="true" />
+        {hasKey && <Check className="absolute bottom-1 right-1 size-2.5 lg:static lg:size-4" aria-hidden="true" />}
+        <span className="hidden lg:inline">{hasKey ? 'API Gemini' : 'Masukkan API'}</span>
       </button>
       <dialog
         ref={dialog}

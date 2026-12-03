@@ -49,7 +49,7 @@ export default function CoverTab({ data, onChange }: CoverTabProps) {
 
         <fieldset className="min-w-0">
           <legend className="mb-1.5 text-sm font-medium text-gray-700">Hari Tanggal dan Sesi Praktikum</legend>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.35fr)] items-end gap-2">
+          <div className="grid grid-cols-1 items-end gap-2 min-[380px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.35fr)]">
             <label className="text-xs text-gray-600">
               Tanggal praktikum
               <input
@@ -59,7 +59,7 @@ export default function CoverTab({ data, onChange }: CoverTabProps) {
                 className="mt-1 min-h-10 w-full min-w-0 rounded-xl border border-gray-200 px-2 text-sm outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:px-3"
               />
             </label>
-            <span aria-hidden="true" className="pb-2.5 text-sm text-gray-400">|</span>
+            <span aria-hidden="true" className="hidden pb-2.5 text-sm text-gray-400 min-[380px]:block">|</span>
             <label className="text-xs text-gray-600">
               Sesi praktikum
               <ReportTextInput

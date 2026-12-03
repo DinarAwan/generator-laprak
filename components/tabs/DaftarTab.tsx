@@ -307,13 +307,13 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
               <ReportTextInput
                 value={item.label}
                 onValueChange={(value) => updateItem(listType, item.id, 'label', value)}
-                className="flex-1 px-2 py-1 border border-gray-200 rounded text-xs focus:border-blue-500 outline-none w-full"
+                className="min-w-0 flex-1 rounded border border-gray-200 px-2 py-1 text-xs outline-none focus:border-blue-500"
               />
               <ReportTextInput
                 value={item.halaman}
                 onValueChange={(value) => updateItem(listType, item.id, 'halaman', value)}
                 placeholder="Hal"
-                className="w-12 px-2 py-1 border border-gray-200 rounded text-xs text-center focus:border-blue-500 outline-none"
+                className="w-12 shrink-0 rounded border border-gray-200 px-2 py-1 text-center text-xs outline-none focus:border-blue-500"
               />
             </div>
           ))}
@@ -366,17 +366,17 @@ export default function DaftarTab({ data, onChange }: DaftarTabProps) {
                   value={p.no}
                   placeholder="Ke-"
                   onValueChange={(value) => updatePertemuan(idx, 'no', value)}
-                  className="w-10 px-2 py-1 border border-gray-100 rounded text-xs text-center focus:border-blue-300 outline-none"
+                  className="w-10 shrink-0 rounded border border-gray-100 px-2 py-1 text-center text-xs outline-none focus:border-blue-300"
                 />
                 <ReportTextInput
                   value={p.materi}
                   placeholder="Judul Materi..."
                   onValueChange={(value) => updatePertemuan(idx, 'materi', value)}
-                  className="flex-1 px-2 py-1 border border-gray-100 rounded text-xs focus:border-blue-300 outline-none"
+                  className="min-w-0 flex-1 rounded border border-gray-100 px-2 py-1 text-xs outline-none focus:border-blue-300"
                 />
                 <button
                   onClick={() => removePertemuan(idx)}
-                  className="p-1 text-gray-400 hover:text-red-500 transition-colors"
+                  className="shrink-0 p-1 text-gray-400 transition-colors hover:text-red-500"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

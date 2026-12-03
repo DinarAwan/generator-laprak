@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Download, PenLine, Sparkles, X } from 'lucide-react';
 
 const steps = [
@@ -9,6 +10,7 @@ const steps = [
     icon: BookOpen,
     instructions: [
       'Isi mata praktikum, materi, tanggal, dan sesi di tab Cover. Lihat perubahan laporan langsung di kanvas.',
+      'Di HP, gunakan Edit dan Pratinjau untuk berpindah layar. Pilih bagian laporan dari menu di sebelahnya.',
       'Gunakan tombol AI / Manual di header untuk berpindah mode. Isian laporan tetap ada saat kamu berganti mode.',
     ],
   },
@@ -36,18 +38,28 @@ const steps = [
     icon: Download,
     instructions: [
       'Jika perlu daftar isi atau daftar gambar, buka tab Daftar dan klik “Generate Daftar” setelah laporan selesai.',
-      'Periksa isi laporan di kanvas, lalu pilih “Unduh PDF” atau “Unduh Word” di header.',
+      'Periksa laporan di kanvas, lalu unduh sebagai PDF atau Word. Di HP, pilihan format ada di balik ikon unduh.',
     ],
   },
 ];
 
-export default function DashboardGuide({ userId }: { userId: string }) {
+export interface DashboardGuideHandle {
+  open: () => void;
+}
+
+export default function DashboardGuide({ userId, ref }: { userId: string; ref?: Ref<DashboardGuideHandle> }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const launch = useRef<HTMLButtonElement>(null);
   const [index, setIndex] = useState(0);
   const storageKey = `auto-laprak-guide-seen:${userId}`;
   const { title, icon: Icon, instructions } = steps[index];
   const isLast = index === steps.length - 1;
+
+  function openGuide() {
+    setIndex(0);
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }
+
+  useImperativeHandle(ref, () => ({ open: openGuide }), []);
 
   useEffect(() => {
     try {
@@ -64,22 +76,17 @@ export default function DashboardGuide({ userId }: { userId: string }) {
     } catch {
       // Dismissing the guide still works without persistent storage.
     }
-    launch.current?.focus();
   }
 
   return (
     <>
       <button
         type="button"
-        ref={launch}
         aria-label="Panduan penggunaan"
         aria-haspopup="dialog"
         title="Panduan penggunaan"
-        onClick={() => {
-          setIndex(0);
-          dialog.current?.showModal();
-        }}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 px-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 focus-visible:outline-blue-500"
+        onClick={openGuide}
+        className="hidden h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 focus-visible:outline-blue-500 lg:inline-flex"
       >
         <BookOpen aria-hidden="true" className="size-4" />
         <span className="hidden xl:inline">Panduan</span>
