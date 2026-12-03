@@ -36,6 +36,7 @@ export default function DashboardPage() {
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [hasEdited, setHasEdited] = useState(false);
   const [hasEditedName, setHasEditedName] = useState(false);
+  const [hasEditedNim, setHasEditedNim] = useState(false);
   const [aiMode, setAiMode] = useState(true);
   const [mobileView, setMobileView] = useState<'editor' | 'preview'>('editor');
   const [activeTab, setActiveTab] = useState<ReportTabId>('cover');
@@ -123,12 +124,13 @@ export default function DashboardPage() {
     cover: {
       ...draft.cover,
       nama: hasEditedName ? draft.cover.nama : profile?.nama_lengkap ?? '',
-      nim: profile?.nim ?? '',
+      nim: hasEditedNim ? draft.cover.nim : profile?.nim ?? '',
     },
   };
 
   const updateFormData = (next: LaprakFormData) => {
     if (next.cover.nama !== formData.cover.nama) setHasEditedName(true);
+    if (next.cover.nim !== formData.cover.nim) setHasEditedNim(true);
     setDraft(next);
     setHasEdited(true);
   };

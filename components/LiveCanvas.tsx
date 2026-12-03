@@ -456,7 +456,7 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
         </div>
         <div className="cover-section mid-section">
           <img src="/uad.png" alt="Logo Universitas Ahmad Dahlan" className="w-[5.5cm] h-[5.5cm] object-contain mx-auto" />
-          <div className="author-section mt-10 space-y-1">
+          <div className="author-section mt-10 space-y-1 text-center">
             <p className="font-bold text-[12pt]">Disusun Oleh:</p>
             <p className="text-[12pt]">{cover.nama || 'Nama Mahasiswa'}</p>
             <p className="text-[12pt]">{cover.nim || 'NIM'}</p>

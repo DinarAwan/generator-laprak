@@ -87,11 +87,12 @@ export default function CoverTab({ data, onChange }: CoverTabProps) {
         <hr className="border-gray-100" />
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">
+          <label htmlFor="cover-nama" className="block text-sm font-medium text-gray-700 mb-1.5">
             Nama Lengkap
             <span className="text-xs text-gray-400 ml-2">(bisa diedit)</span>
           </label>
           <ReportTextInput
+            id="cover-nama"
             value={data.nama}
             onValueChange={(value) => update('nama', value)}
             placeholder="cth: Nama Mahasiswa"
@@ -100,15 +101,17 @@ export default function CoverTab({ data, onChange }: CoverTabProps) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">
+          <label htmlFor="cover-nim" className="block text-sm font-medium text-gray-700 mb-1.5">
             NIM
-            <span className="text-xs text-gray-400 ml-2">(otomatis)</span>
+            <span className="text-xs text-gray-400 ml-2">(bisa diedit)</span>
           </label>
-          <input
-            type="text"
+          <ReportTextInput
+            id="cover-nim"
+            inputMode="numeric"
             value={data.nim}
-            readOnly
-            className="w-full px-4 py-2.5 border border-gray-100 rounded-xl bg-gray-50 text-gray-500 text-sm cursor-not-allowed"
+            onValueChange={(value) => update('nim', value)}
+            placeholder="cth: 2400012345"
+            className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none text-sm"
           />
         </div>
       </div>
