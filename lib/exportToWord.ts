@@ -18,7 +18,7 @@ import {
 } from "docx";
 import { saveAs } from "file-saver";
 import type { DaftarItem, FormData, JawabanItem, SoalItem } from "./types";
-import { getHasilSectionLetters, getVisibleDaftar, PRE_TEST_SHEET_LABEL } from "./types";
+import { getHasilSectionLetters, getPostTextAnswer, getVisibleDaftar, PRE_TEST_SHEET_LABEL } from "./types";
 import { reportTextLines } from "./reportText";
 import { formatCoverSchedule } from "./coverSchedule";
 
@@ -616,6 +616,7 @@ export async function exportToWord(data: FormData) {
     const letter = String.fromCharCode(65 + index);
     children.push(...questionParagraphs(`${letter}.`, soal.pertanyaan || `Pertanyaan ${index + 1}`));
     children.push(numberedParagraph("Jawaban", " : ", { left: 1080, tab: 1080, spacing: { after: 120 } }));
+    children.push(...indentedJustifiedParagraphs(getPostTextAnswer(soal), ANSWER_CONTENT_LEFT));
 
     getPostJawabanItems(soal).forEach((item) => {
       if (item.tipe === "image" && item.url) {

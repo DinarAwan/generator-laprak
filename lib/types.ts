@@ -46,6 +46,8 @@ export interface SoalItem {
   table_data: string[][];
   judul_gambar: string;
   analisis: string;
+  jawaban_teks?: string;
+  showJawabanTeks?: boolean;
   list_gambar?: GambarItem[];
   jawaban_items?: JawabanItem[];
 }
@@ -203,6 +205,14 @@ export function createEmptyScreenshot(): ScreenshotItem {
     penjelasan_atas: '',
     penjelasan_bawah: '',
   };
+}
+
+export function showPostTextAnswer(soal: SoalItem) {
+  return soal.showJawabanTeks ?? Boolean(soal.jawaban_teks?.trim());
+}
+
+export function getPostTextAnswer(soal: SoalItem) {
+  return showPostTextAnswer(soal) ? soal.jawaban_teks?.trim() ?? '' : '';
 }
 
 export function getPostAnswerItems(soal: SoalItem): JawabanItem[] {

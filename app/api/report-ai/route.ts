@@ -61,7 +61,12 @@ const actions = {
     schema: captionSchema,
   },
   posttest: {
-    instruction: `Tulis penjelasan untuk satu gambar jawaban Post-Test. Utamakan pertanyaan dan isi gambar. Pakai ringkasan modul sebagai konteks tambahan jika relevan. Jelaskan keterbatasannya jika gambar belum cukup menjawab soal. ${imageWritingStyle}`,
+    instruction: [
+      'Tulis penjelasan untuk satu gambar jawaban Post-Test.',
+      imageWritingStyle,
+      'Baca pertanyaan Post-Test yang disertakan dan pahami apa yang diminta. Jawab bagian pertanyaan yang didukung gambar, lalu jelaskan kaitannya dengan detail yang terlihat, seperti langkah yang ditampilkan, nilai keluaran, atau kondisi yang diuji.',
+      'Gunakan ringkasan modul untuk menjelaskan konsep yang relevan. Jika gambar hanya menjawab sebagian pertanyaan atau tidak relevan, sebutkan bagian yang belum bisa dipastikan dan set needsReview menjadi true. Hindari mengulang pertanyaan atau menebak hasil yang tidak terlihat.',
+    ].join(' '),
     schema: captionSchema,
   },
   feedback: {
@@ -185,10 +190,11 @@ function validFileSignature(bytes: Buffer, mime: string) {
 }
 
 async function generate(request: Request, action: AiAction, apiKey: string, file: File | null, context: string, moduleContext: string) {
+  const contextLabel = action === 'posttest' ? 'Pertanyaan Post-Test untuk gambar ini' : 'Konteks soal atau materi';
   const parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[] = [{
     text: [
       actions[action].instruction,
-      context && `Konteks soal atau materi:\n${context}`,
+      context && `${contextLabel}:\n${context}`,
       moduleContext && `Ringkasan modul pertemuan:\n${moduleContext}`,
     ].filter(Boolean).join('\n\n'),
   }];

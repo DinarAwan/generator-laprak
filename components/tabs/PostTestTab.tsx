@@ -5,7 +5,7 @@ import { AiButton, AiImagePicker } from '@/components/ReportAiControls';
 import { REPORT_IMAGE_ACCEPT } from '@/lib/reportAi';
 
 import type { JawabanItem, SoalItem } from '@/lib/types';
-import { createEmptyJawabanItem, createEmptySoal, getPostAnswerItems } from '@/lib/types';
+import { createEmptyJawabanItem, createEmptySoal, getPostAnswerItems, showPostTextAnswer } from '@/lib/types';
 import { FileCode2, ImagePlus, Plus, Table2, Trash2 } from 'lucide-react';
 
 interface PostTestTabProps {
@@ -19,7 +19,7 @@ type AnswerType = JawabanItem['tipe'];
 export default function PostTestTab({ data, onChange, ai }: PostTestTabProps) {
   const hasPendingImages = data.some((soal) => soal.pertanyaan.trim() &&
     getPostAnswerItems(soal).some((item) => item.tipe === 'image' && item.file && !item.penjelasan.trim()));
-  const updateSoal = (index: number, field: keyof SoalItem, value: string | File | null | JawabanItem[]) => {
+  const updateSoal = <K extends keyof SoalItem>(index: number, field: K, value: SoalItem[K]) => {
     const updated = [...data];
     updated[index] = { ...updated[index], [field]: value };
     onChange(updated);
@@ -265,6 +265,7 @@ export default function PostTestTab({ data, onChange, ai }: PostTestTabProps) {
       <div className="space-y-6">
         {data.map((soal, index) => {
           const jawabanItems = getPostAnswerItems(soal);
+          const showTextAnswer = showPostTextAnswer(soal);
 
           return (
             <div key={soal.id} className="bg-gray-50 rounded-xl p-4 border border-gray-100 space-y-3 relative group">
@@ -293,13 +294,30 @@ export default function PostTestTab({ data, onChange, ai }: PostTestTabProps) {
               </div>
 
               <div className="pt-2 border-t border-gray-100 space-y-3">
-                <label className="block text-xs font-semibold text-gray-600">Jawaban</label>
+                <div className="space-y-2">
+                  <label className="flex w-fit cursor-pointer items-center gap-2 rounded-lg text-sm font-medium text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={showTextAnswer}
+                      onChange={(event) => updateSoal(index, 'showJawabanTeks', event.target.checked)}
+                      className="size-4 accent-purple-600"
+                    />
+                    Tampilkan Jawaban Teks
+                  </label>
+                  {showTextAnswer && (
+                    <ReportTextarea
+                      aria-label={`Jawaban teks soal ${index + 1}`}
+                      value={soal.jawaban_teks ?? ''}
+                      onValueChange={(value) => updateSoal(index, 'jawaban_teks', value)}
+                      placeholder="Tuliskan jawaban Post-Test..."
+                      rows={4}
+                      bullets
+                      className="w-full resize-y rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none transition-all focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                    />
+                  )}
+                </div>
 
-                {jawabanItems.length === 0 ? (
-                  <p className="text-xs text-gray-400 italic border border-dashed border-gray-200 rounded-xl p-4 text-center dashboard-surface">
-                    Belum ada jawaban. Tambahkan gambar, source code, atau tabel.
-                  </p>
-                ) : (
+                {jawabanItems.length > 0 && (
                   <div className="space-y-3">
                     {jawabanItems.map((item, itemIndex) => renderJawabanItem(index, item, itemIndex))}
                   </div>

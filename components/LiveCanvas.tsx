@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { FormData as LaprakFormData, JawabanItem, SoalItem } from '@/lib/types';
-import { getHasilSectionLetters, getVisibleDaftar, HASIL_SECTIONS, PRE_TEST_SHEET_ID, PRE_TEST_SHEET_IMAGE_ID, PRE_TEST_SHEET_LABEL } from '@/lib/types';
+import { getHasilSectionLetters, getPostTextAnswer, getVisibleDaftar, HASIL_SECTIONS, PRE_TEST_SHEET_ID, PRE_TEST_SHEET_IMAGE_ID, PRE_TEST_SHEET_LABEL } from '@/lib/types';
 import { reportTextLines } from '@/lib/reportText';
 import { formatCoverSchedule } from '@/lib/coverSchedule';
 
@@ -685,6 +685,7 @@ export default function LiveCanvas({ data }: LiveCanvasProps) {
                       {/* <span className="text-[11pt] w-4">1.</span> */}
                       <div className="flex-1 space-y-3">
                         <p className="text-[11pt] text-justify header-breakable">Jawaban : </p>
+                        <PaginatedText className="text-[11pt] text-justify" text={getPostTextAnswer(soal)} />
                         {jawabanItems.map((item, itemIndex) => {
                           if (item.tipe === 'image' && item.url) {
                             const imageNo = postListImageNumbers.get(item.id) || itemIndex + 1;

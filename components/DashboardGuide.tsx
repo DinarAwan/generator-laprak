@@ -11,21 +11,21 @@ const steps = [
     instructions: [
       'Isi mata praktikum, materi, tanggal, dan sesi di tab Cover. Lihat perubahan laporan langsung di kanvas.',
       'Di HP, gunakan Edit dan Pratinjau untuk berpindah layar. Pilih bagian laporan dari menu di sebelahnya.',
-      'Gunakan tombol AI / Manual di header untuk berpindah mode. Isian laporan tetap ada saat kamu berganti mode.',
+      'Gunakan tombol AI / Manual di header untuk berpindah mode AI otomatis. laporan yang tealh kamu buat tetap ada saat kamu berganti mode.',
     ],
   },
   {
-    title: 'Buat draf dengan Mode AI',
+    title: 'Buat Langkah Praktikum dengan Mode AI',
     icon: Sparkles,
     instructions: [
       'Masukkan API key Gemini dan buka Modul PDF di header. Pilih mata kuliah dan pertemuan dari Drive atau unggah PDF sendiri.',
       'Di Pre-Test, unggah foto lembar soal lalu klik “Buat soal dan jawaban”.',
-      'Di Hasil, unggah screenshot. Di Post-Test, isi soal dan tambahkan gambar. Klik “Isi semua penjelasan kosong” di bagian yang sedang dikerjakan.',
+      'Di Hasil Praktikum, unggah screenshot lalu klik "Isi penjelasn yang kosong". Di Post-Test, isi soal dan tambahkan gambar. Klik “Isi semua penjelasan kosong” AI akan menggenarate penjelasannya',
       'Di Feedback, tambahkan catatan pengalaman jika perlu, lalu klik “Buat feedback”. Kamu bisa menyunting hasil AI sebelum mengunduh.',
     ],
   },
   {
-    title: 'Isi sendiri di Mode Manual',
+    title: 'TANPA AI | Isi sendiri di Mode Manual',
     icon: PenLine,
     instructions: [
       'Pilih Manual di header, lalu isi soal dan jawaban Pre-Test serta Post-Test langsung di editor.',
