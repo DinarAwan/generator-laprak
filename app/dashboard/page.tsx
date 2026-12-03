@@ -23,9 +23,11 @@ import './dashboard.css';
 
 const MODE_TRANSITION_MS = 680;
 const MODE_SWITCH_MS = 190;
+// The navbar crops the transparent edges and scales the logo up inside its square slot.
+const NAVBAR_LOGO_SOURCE_SIZE = '64px';
 
 export default function DashboardPage() {
-  const { user, profile, loading, signOut } = useAuth();
+  const { user, profile, loading, sessionError, retrySession, signOut } = useAuth();
   const [theme, setTheme] = useDashboardTheme();
   const credential = useGeminiCredential(user?.id);
   const router = useRouter();
@@ -93,10 +95,10 @@ export default function DashboardPage() {
 
   // Redirect if not logged in
   useEffect(() => {
-    if (!loading && !user) {
-      router.push('/login');
+    if (!loading && !user && !sessionError) {
+      router.replace('/login');
     }
-  }, [user, loading, router]);
+  }, [user, loading, sessionError, router]);
 
   useEffect(() => {
     if (!hasEdited) return;
@@ -135,11 +137,12 @@ export default function DashboardPage() {
   const isDark = theme === 'dark';
   const toggleTheme = () => setTheme(isDark ? 'light' : 'dark');
 
-  function handleSignOut() {
+  async function handleSignOut() {
     settingsMenu.current?.close();
-    credential.clearTemporary();
-    setModuleSelection(null);
-    void signOut();
+    if (await signOut()) {
+      credential.clearTemporary();
+      setModuleSelection(null);
+    }
   }
 
   const handleDownloadPDF = () => {
@@ -158,12 +161,21 @@ export default function DashboardPage() {
     }
   };
 
-  if (loading) {
+  if (loading || (!user && sessionError)) {
     return (
       <div data-theme={theme} className="dashboard dashboard-frame flex items-center justify-center bg-gray-50">
-        <div className="dashboard-chrome flex flex-col items-center gap-3">
-          <div className="animate-spin w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full" />
-          <p className="text-sm text-gray-400">Memuat...</p>
+        <div className="dashboard-chrome flex flex-col items-center gap-3 px-5 text-center">
+          {loading ? (
+            <>
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
+              <p role="status" className="text-sm text-gray-600">Memuat...</p>
+            </>
+          ) : (
+            <>
+              <p role="alert" className="text-sm text-gray-700">{sessionError}</p>
+              <button type="button" onClick={() => void retrySession()} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Coba lagi</button>
+            </>
+          )}
         </div>
       </div>
     );
@@ -187,7 +199,7 @@ export default function DashboardPage() {
             className="relative grid size-11 shrink-0 place-items-center rounded-lg hover:bg-gray-100 focus-visible:outline-blue-500 lg:hidden"
           >
             <span className="relative block size-[30px]">
-              <Image src="/laprakin.png" alt="" fill sizes="30px" className="scale-125 object-cover" />
+              <Image src="/laprakin.png" alt="" fill sizes={NAVBAR_LOGO_SOURCE_SIZE} className="scale-125 object-cover" />
             </span>
             <ChevronDown aria-hidden="true" className="dashboard-surface absolute bottom-0.5 right-0.5 size-3.5 rounded-full border border-gray-200 text-gray-700" />
           </button>
@@ -196,7 +208,7 @@ export default function DashboardPage() {
               src="/laprakin.png"
               alt="Logo Laprakin"
               fill
-              sizes="32px"
+              sizes={NAVBAR_LOGO_SOURCE_SIZE}
               className="scale-125 object-cover"
             />
           </div>
@@ -378,6 +390,7 @@ export default function DashboardPage() {
         </section>
 
         <section id="dashboard-editor" aria-label="Editor laporan" className="dashboard-editor dashboard-chrome dashboard-surface no-print flex min-h-0 min-w-0 flex-col overflow-hidden lg:border-l lg:border-gray-200">
+          {sessionError && <p role="alert" className="shrink-0 bg-red-50 px-3 py-1.5 text-xs text-red-600">{sessionError}</p>}
           {hasEdited && (
             <p className="shrink-0 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 lg:px-4 lg:py-2" role="status">
               Draf belum disimpan. Jangan muat ulang halaman.

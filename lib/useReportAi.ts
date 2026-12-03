@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '@/components/AuthProvider';
+import { SessionRequestError } from './authSession';
+import type { SessionFetch } from './authSession';
 import { AI_IMAGE_TYPES, MAX_AI_FILE_SIZE } from './reportAi';
 import type { AiAction, AiImageResult, AiModuleResult, AiResults } from './reportAi';
 import { BULLET_PREFIX } from './reportText';
-import { supabase } from './supabase';
 import { createEmptySoal, getPostAnswerItems, showHasilAnalysis } from './types';
 import type { FormData as Report, SoalItem } from './types';
 
@@ -48,11 +50,10 @@ async function prepareImage(file: File): Promise<File> {
 }
 
 async function requestAi<T extends AiAction>(
+  send: SessionFetch,
   action: T, key: string, file: File | null, signal: AbortSignal,
   context = '', moduleContext = '',
 ): Promise<AiResults[T]> {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new RequestError(401, 'Masuk kembali untuk memakai Mode AI.');
   const attachment = file && action !== 'module' ? await prepareImage(file) : file;
   signal.throwIfAborted();
   const body = new FormData();
@@ -61,9 +62,8 @@ async function requestAi<T extends AiAction>(
   if (attachment) body.set('file', attachment);
   body.set('context', context);
   if (moduleContext) body.set('moduleContext', moduleContext);
-  const response = await fetch('/api/report-ai', {
+  const response = await send('/api/report-ai', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${session.access_token}` },
     body,
     signal,
     cache: 'no-store',
@@ -116,6 +116,7 @@ function feedbackContext(report: Report, note: string) {
 }
 
 export function useReportAi(enabled: boolean, key: string, moduleFile: File | null, data: Report, update: UpdateReport) {
+  const { fetchWithSession } = useAuth();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
   const [pausedTask, setPausedTask] = useState<AiTask | null>(null);
@@ -135,7 +136,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
     if (!moduleFile) return null;
     if (moduleCache.current?.file === moduleFile) return moduleCache.current.data;
     setStatus({ text: 'Membaca modul praktikum…' });
-    const result = await requestAi('module', key, moduleFile, signal);
+    const result = await requestAi(fetchWithSession, 'module', key, moduleFile, signal);
     signal.throwIfAborted();
     moduleCache.current = { file: moduleFile, data: result };
     return result;
@@ -175,7 +176,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
       const moduleDetails = await getModule(signal);
       signal.throwIfAborted();
       setStatus({ text: 'Membaca lembar Pre-Test…' });
-      const result = await requestAi('pretest', key, file, signal,
+      const result = await requestAi(fetchWithSession, 'pretest', key, file, signal,
         [cover.mata_praktikum, cover.materi].filter(Boolean).join('\n'), moduleDetails?.context);
       signal.throwIfAborted();
       if (!result.questions.length) throw new Error(result.warnings.join(' ') || 'Tidak ada soal yang terbaca. Coba unggah foto yang lebih jelas.');
@@ -210,7 +211,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
       signal.throwIfAborted();
       setStatus({ text: `Memproses gambar ${index + 1} dari ${jobs.length}…` });
       try {
-        const result = await requestAi(action, key, job.file, signal, context(job), moduleContext);
+        const result = await requestAi(fetchWithSession, action, key, job.file, signal, context(job), moduleContext);
         signal.throwIfAborted();
         if (!apply(job, result)) {
           notes.push(`${job.label} berubah saat diproses.`);
@@ -223,7 +224,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
         if (canChangeKey(error)) {
           throw new RequestError(error.status, [moduleFields?.text, `${completed} dari ${jobs.length} penjelasan diisi.`, error.message].filter(Boolean).join(' '));
         }
-        if (error instanceof RequestError && error.status === 401) {
+        if (error instanceof SessionRequestError || (error instanceof RequestError && [401, 503].includes(error.status))) {
           notes.push(error.message);
           break;
         }
@@ -356,7 +357,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
       const moduleDetails = await getModule(signal);
       signal.throwIfAborted();
       setStatus({ text: 'Menulis feedback praktikum…' });
-      const result = await requestAi('feedback', key, null, signal, context, moduleDetails?.context);
+      const result = await requestAi(fetchWithSession, 'feedback', key, null, signal, context, moduleDetails?.context);
       signal.throwIfAborted();
       if (latest.current.feedback !== report.feedback) {
         throw new Error('Feedback berubah selama proses. Isian terbaru dipertahankan.');

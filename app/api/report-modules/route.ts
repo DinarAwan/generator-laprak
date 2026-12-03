@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { verifyReportAccess } from '@/lib/reportAuth';
 import { MAX_AI_FILE_SIZE } from '@/lib/reportAi';
 import type { DriveCourse, DriveMeeting } from '@/lib/reportModules';
 
@@ -110,13 +110,9 @@ export async function GET(request: Request) {
       throw new ModuleError(400, 'Pilihan modul tidak valid.');
     }
 
-    const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
-    if (!token) throw new ModuleError(401, 'Masuk kembali untuk membuka katalog modul.');
-    const auth = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-    const { data: { user } } = await auth.auth.getUser(token);
-    if (!user) throw new ModuleError(401, 'Sesi login berakhir. Masuk kembali untuk membuka katalog modul.');
+    const access = await verifyReportAccess(request);
+    if (access === 401) throw new ModuleError(401, 'Sesi login berakhir. Masuk kembali untuk membuka katalog modul.');
+    if (access === 503) throw new ModuleError(503, 'Layanan login sedang bermasalah. Coba lagi sebentar.');
 
     const courses = await listCourses();
     if (!courseId) return Response.json({ courses }, { headers: responseHeaders });

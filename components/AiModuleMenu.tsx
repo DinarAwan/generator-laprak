@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, FileText, RefreshCw, Sparkles, Upload, X } from 'lucide-react';
 import { MAX_AI_FILE_SIZE } from '@/lib/reportAi';
 import type { DriveCourse, DriveMeeting } from '@/lib/reportModules';
-import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/components/AuthProvider';
 
 type DriveTask = 'courses' | 'meetings' | 'download';
 
@@ -15,6 +15,7 @@ const loadingLabels: Record<DriveTask, string> = {
 };
 
 export default function AiModuleMenu({ file, onChange }: { file: File | null; onChange: (file: File | null) => void }) {
+  const { fetchWithSession } = useAuth();
   const dialog = useRef<HTMLDialogElement>(null);
   const active = useRef<AbortController | null>(null);
   const [courses, setCourses] = useState<DriveCourse[]>([]);
@@ -40,10 +41,7 @@ export default function AiModuleMenu({ file, onChange }: { file: File | null; on
     setTask(kind);
     setDriveError('');
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Masuk kembali untuk membuka katalog modul.');
-      const response = await fetch(`/api/report-modules?${new URLSearchParams(params)}`, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
+      const response = await fetchWithSession(`/api/report-modules?${new URLSearchParams(params)}`, {
         signal: controller.signal,
         cache: 'no-store',
       });

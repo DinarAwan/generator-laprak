@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { verifyReportAccess } from '@/lib/reportAuth';
 import { AI_IMAGE_TYPES, isGeminiKey, MAX_AI_FILE_SIZE, normalizeGeminiKey, REPORT_AI_MODEL } from '@/lib/reportAi';
 import type { AiAction, AiResults } from '@/lib/reportAi';
 import { reportTextLines } from '@/lib/reportText';
@@ -247,13 +247,9 @@ async function generate(request: Request, action: AiAction, apiKey: string, file
 export async function POST(request: Request) {
   const headers = { 'Cache-Control': 'no-store' };
   try {
-    const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
-    if (!token) throw new AiError(401, 'Masuk kembali untuk memakai Mode AI.');
-    const auth = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-    const { data: { user } } = await auth.auth.getUser(token);
-    if (!user) throw new AiError(401, 'Sesi login berakhir. Masuk kembali untuk memakai Mode AI.');
+    const access = await verifyReportAccess(request);
+    if (access === 401) throw new AiError(401, 'Sesi login berakhir. Masuk kembali untuk memakai Mode AI.');
+    if (access === 503) throw new AiError(503, 'Layanan login sedang bermasalah. Coba lagi sebentar.');
 
     const form = await readUpload(request);
     const action = form.get('action');

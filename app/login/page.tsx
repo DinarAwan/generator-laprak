@@ -4,14 +4,15 @@ import { useAuth } from '@/components/AuthProvider';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import Image from 'next/image';
+import { SESSION_EXPIRED } from '@/lib/authSession';
 
 export default function LoginPage() {
-  const { user, loading, signInWithGoogle } = useAuth();
+  const { user, loading, sessionError, sessionExpired, retrySession, signInWithGoogle } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
     if (!loading && user) {
-      router.push('/dashboard');
+      router.replace('/dashboard');
     }
   }, [user, loading, router]);
 
@@ -85,7 +86,7 @@ export default function LoginPage() {
               src="/laprakin.png"
               alt="Logo Laprakin"
               fill
-              sizes="72px"
+              sizes="136px"
               className="scale-125 object-cover"
             />
           </div>
@@ -160,6 +161,13 @@ export default function LoginPage() {
               marginBottom: '20px',
             }}
           />
+
+          {sessionError ? (
+            <div className="mb-4 rounded-lg bg-white/5 px-3 py-2 text-sm text-white/85">
+              <p role="alert">{sessionError}</p>
+              <button type="button" onClick={() => void retrySession()} className="mt-1 font-semibold underline">Coba lagi</button>
+            </div>
+          ) : sessionExpired && <p role="status" className="mb-4 rounded-lg bg-white/5 px-3 py-2 text-sm text-white/85">{SESSION_EXPIRED}</p>}
 
           {/* Google Sign In Button */}
           <button
