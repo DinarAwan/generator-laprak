@@ -67,7 +67,6 @@ export default function LoginPage() {
 
         {/* Logo & Brand */}
         <div className="flex flex-col items-center mb-10">
-          {/* Logo image — ganti src dengan path logo Anda */}
           <div
             className="mb-5 relative"
             style={{
@@ -83,11 +82,11 @@ export default function LoginPage() {
             }}
           >
             <Image
-              src="/uad.png"
-              alt="Auto-Laprak Logo"
-              width={72}
-              height={72}
-              style={{ objectFit: 'cover' }}
+              src="/laprakin.png"
+              alt="Logo Laprakin"
+              fill
+              sizes="72px"
+              className="scale-125 object-cover"
             />
           </div>
 

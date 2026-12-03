@@ -87,6 +87,17 @@ body {
   animation: slideUp 0.3s ease-out;
 }
 
+.pwa-install {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 1.5rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pwa-install {
+    animation: slideUp 0.35s ease-out;
+  }
+}
+
 @keyframes slideUp {
   from {
     opacity: 0;

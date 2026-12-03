@@ -186,16 +186,18 @@ export default function DashboardPage() {
             onClick={() => settingsMenu.current?.showModal()}
             className="relative grid size-11 shrink-0 place-items-center rounded-lg hover:bg-gray-100 focus-visible:outline-blue-500 lg:hidden"
           >
-            <Image src="/uad.png" alt="" width={30} height={30} className="size-[30px]" />
+            <span className="relative block size-[30px]">
+              <Image src="/laprakin.png" alt="" fill sizes="30px" className="scale-125 object-cover" />
+            </span>
             <ChevronDown aria-hidden="true" className="dashboard-surface absolute bottom-0.5 right-0.5 size-3.5 rounded-full border border-gray-200 text-gray-700" />
           </button>
-          <div className="hidden size-8 shrink-0 lg:block">
+          <div className="relative hidden size-8 shrink-0 lg:block">
             <Image
-              src="/uad.png"
-              alt="Auto-Laprak Logo"
-              width={16}
-              height={16}
-              className="w-8 h-8"
+              src="/laprakin.png"
+              alt="Logo Laprakin"
+              fill
+              sizes="32px"
+              className="scale-125 object-cover"
             />
           </div>
           <h1 className="sr-only truncate text-sm font-bold text-gray-800 min-[420px]:not-sr-only">

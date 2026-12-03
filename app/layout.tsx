@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "@/components/AuthProvider";
+import PwaInstallPrompt from "@/components/PwaInstallPrompt";
+import iconPack from "@/public/pwa/favicon-for-app/manifest.json";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,10 +20,11 @@ export const metadata: Metadata = {
   description:
     "Otomatisasi pembuatan Laporan Praktikum Universitas Ahmad Dahlan. Live preview, format A4 resmi, export PDF instan.",
     icons: {
-    icon: "/uuad.png",        // path dari folder public
-    shortcut: "/uuad.png",
-    apple: "/uuad.png",       // untuk perangkat Apple
+    icon: { url: "/laprakin.png", type: "image/png" },
+    shortcut: "/laprakin.png",
+    apple: { url: "/pwa/favicon-for-app/apple-icon.png", sizes: "180x180", type: "image/png" },
   },
+  appleWebApp: { capable: true, title: iconPack.short_name },
 };
 
 export default function RootLayout({
@@ -36,6 +39,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <AuthProvider>{children}</AuthProvider>
+        <PwaInstallPrompt />
       </body>
     </html>
   );
