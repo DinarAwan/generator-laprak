@@ -1,5 +1,7 @@
 export const REPORT_AI_MODEL = 'gemini-3.5-flash-lite';
 export const MAX_AI_FILE_SIZE = 4 * 1024 * 1024;
+export const MAX_IMAGE_SEQUENCE_LENGTH = 3000;
+export const UNREADABLE_PRETEST = '[bagian tidak terbaca]';
 export const AI_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const REPORT_IMAGE_ACCEPT = 'image/png,image/jpeg,.png,.jpg,.jpeg';
 
@@ -40,6 +42,10 @@ export interface AiModuleResult {
 export interface AiResults {
   pretest: {
     questions: { question: string; answer: string }[];
+    warnings: string[];
+  };
+  'pretest-retry': {
+    answers: { number: number; question: string; answer: string }[];
     warnings: string[];
   };
   module: AiModuleResult;

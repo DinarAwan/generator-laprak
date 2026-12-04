@@ -216,6 +216,48 @@
   .dashboard-frame { --dashboard-height: 100dvh; }
 }
 
+.report-ai-notice {
+  top: max(3.75rem, calc(env(safe-area-inset-top) + 3rem));
+  right: max(0.75rem, env(safe-area-inset-right));
+  width: min(25rem, calc(100% - max(0.75rem, env(safe-area-inset-right)) - max(0.75rem, env(safe-area-inset-left))));
+}
+
+@media screen and (width < 64rem) {
+  .report-ai-notice {
+    top: max(7.25rem, calc(env(safe-area-inset-top) + 6.5rem));
+  }
+}
+
+.ai-setup-bubble {
+  left: 50%;
+  translate: -50% 0;
+  width: 10.5rem;
+}
+
+.ai-setup-bubble::before {
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  content: '';
+  rotate: 45deg;
+  border-top: 1px solid var(--color-purple-100);
+  border-left: 1px solid var(--color-purple-100);
+  background: var(--dashboard-surface, #fff);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .report-ai-notice {
+    animation: report-ai-notice-in 220ms ease-out;
+  }
+}
+
+@keyframes report-ai-notice-in {
+  from { opacity: 0; transform: translateX(1.25rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
 @media print {
   .dashboard-frame,
   .dashboard-workspace,

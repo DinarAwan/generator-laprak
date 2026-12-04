@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { SessionRequestError } from './authSession';
 import type { SessionFetch } from './authSession';
-import { AI_IMAGE_TYPES, MAX_AI_FILE_SIZE } from './reportAi';
+import { AI_IMAGE_TYPES, MAX_AI_FILE_SIZE, MAX_IMAGE_SEQUENCE_LENGTH, UNREADABLE_PRETEST } from './reportAi';
 import type { AiAction, AiImageResult, AiModuleResult, AiResults } from './reportAi';
 import { BULLET_PREFIX } from './reportText';
 import { createEmptySoal, getPostAnswerItems, showHasilAnalysis } from './types';
@@ -52,10 +52,11 @@ async function prepareImage(file: File): Promise<File> {
 async function requestAi<T extends AiAction>(
   send: SessionFetch,
   action: T, key: string, file: File | null, signal: AbortSignal,
-  { context = '', moduleContext = '', draftNonce }: {
+  { context = '', moduleContext = '', draftNonce, imageSequence }: {
     context?: string;
     moduleContext?: string;
     draftNonce?: string;
+    imageSequence?: string;
   } = {},
 ): Promise<AiResults[T]> {
   const attachment = file && action !== 'module' ? await prepareImage(file) : file;
@@ -67,6 +68,7 @@ async function requestAi<T extends AiAction>(
   body.set('context', context);
   if (moduleContext) body.set('moduleContext', moduleContext);
   if (draftNonce) body.set('draftNonce', draftNonce);
+  if (imageSequence) body.set('imageSequence', imageSequence);
   const response = await send('/api/report-ai', {
     method: 'POST',
     body,
@@ -92,6 +94,81 @@ interface ImageJob {
 }
 
 type AiTask = { type: 'pretest' | 'feedback' | 'hasil' | 'posttest' };
+type FinishedTask = { type: 'pretest' | 'hasil' | 'posttest'; limited: boolean; readSheet: boolean };
+
+interface OrderedImage {
+  id: string;
+  file: File | null;
+  url: string;
+  title: string;
+  description: string;
+}
+
+function hasilImages(report: Report): OrderedImage[] {
+  return report.hasil.screenshots.flatMap(({ id, tipe, file, url, judul, penjelasan_bawah }) =>
+    tipe === 'image' && (file || url) ? [{ id, file, url, title: judul, description: penjelasan_bawah }] : []);
+}
+
+function postTestImages(question: SoalItem): OrderedImage[] {
+  return getPostAnswerItems(question).flatMap(({ id, tipe, file, url, judul, penjelasan }) =>
+    tipe === 'image' && (file || url) ? [{ id, file, url, title: judul, description: penjelasan }] : []);
+}
+
+function needsPreTestAnswer(item: SoalItem) {
+  return !item.analisis.trim() && !(item.tipe === 'image' && (item.gambar || item.gambar_url)) &&
+    !(item.tipe === 'code' && item.code.trim()) &&
+    !(item.tipe === 'table' && item.table_data.some((row) => row.some((cell) => cell.trim())));
+}
+
+function hasUnreadableQuestion(text: string) {
+  return text.toLowerCase().includes(UNREADABLE_PRETEST);
+}
+
+function pendingPreTestQuestions(items: SoalItem[]) {
+  return items.flatMap((item, index) => item.pertanyaan.trim() && (needsPreTestAnswer(item) || hasUnreadableQuestion(item.pertanyaan))
+    ? [{ item, number: index + 1 }] : []);
+}
+
+function incompleteMessage(report: Report, finished: FinishedTask) {
+  const wait = finished.limited ? ' Jika batas per menit tercapai, tunggu sebentar sebelum mencoba lagi.' : '';
+  if (finished.type === 'pretest') {
+    if (!report.preTestSheet?.file) return '';
+    return !finished.readSheet || pendingPreTestQuestions(report.preTest).length
+      ? 'Cek preview pretetst jika ada yg tidak sesuai edit manual cuy' : '';
+  }
+  const retry = `Klik “Isi semua penjelasan kosong” lagi untuk melanjutkan.${wait}`;
+  if (finished.type === 'hasil') {
+    const remaining = hasilImages(report).filter((item) => item.file && !item.description.trim()).length;
+    return remaining ? `Masih ada ${remaining} penjelasan gambar Hasil Praktikum yang kosong. ${retry}` : '';
+  }
+  let ready = 0;
+  let needsQuestion = 0;
+  for (const question of report.postTest) {
+    const empty = postTestImages(question).filter((item) => item.file && !item.description.trim()).length;
+    if (question.pertanyaan.trim()) ready += empty;
+    else needsQuestion += empty;
+  }
+  if (!ready && !needsQuestion) return '';
+  const questionHint = needsQuestion ? ` Isi pertanyaan untuk ${needsQuestion} gambar yang belum memiliki soal.` : '';
+  return `Masih ada ${ready + needsQuestion} penjelasan gambar Post-Test yang kosong.${questionHint} ${retry}`;
+}
+
+function sameImage(image: OrderedImage, job: ImageJob) {
+  return image.id === job.id && image.file === job.file && image.url === job.url;
+}
+
+function sequenceContext(images: OrderedImage[], position: number) {
+  const previous = images.slice(0, position);
+  const entries = previous.map((image, index) => ({ ...image, number: index + 1 }))
+    .filter(({ title, description }) => title.trim() || description.trim());
+  const recent = entries.length > 4 ? [entries[0], ...entries.slice(-3)] : entries;
+  const lines = recent.map(({ number, title, description }) => [
+    `Gambar ${number}`, title.trim().slice(0, 100), description.trim().slice(0, 480),
+  ].filter(Boolean).join(' — '));
+  return [`Posisi gambar saat ini: ${position + 1} dari ${images.length}.`,
+    position && !lines.length ? 'Penjelasan gambar sebelumnya belum tersedia.' : '', ...lines]
+    .filter(Boolean).join('\n').slice(0, MAX_IMAGE_SEQUENCE_LENGTH);
+}
 
 function hasPreTestContent(questions: SoalItem[]) {
   return questions.some((item) =>
@@ -125,10 +202,12 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
   const [pausedTask, setPausedTask] = useState<AiTask | null>(null);
+  const [finished, setFinished] = useState<FinishedTask | null>(null);
   const latest = useRef(data);
   const active = useRef<AbortController | null>(null);
   const moduleCache = useRef<{ file: File; data: AiModuleResult } | null>(null);
   const draftNonce = useRef<string | null>(null);
+  const preTestGenerated = useRef(false);
 
   useLayoutEffect(() => { latest.current = data; }, [data]);
   useEffect(() => () => { active.current?.abort(); }, [enabled]);
@@ -165,17 +244,21 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
     const controller = new AbortController();
     active.current = controller;
     setPausedTask(null);
+    setFinished(null);
     setBusy(true);
     setStatus({ text: label });
+    let limited = false;
     try {
       await work(controller.signal);
     } catch (error) {
       if (!controller.signal.aborted) {
+        limited = error instanceof RequestError && error.status === 429;
         if (canChangeKey(error)) setPausedTask(task);
         setStatus({ text: error instanceof Error ? error.message : 'Permintaan AI gagal.', error: true });
       }
     } finally {
       if (controller.signal.aborted) setStatus({ text: 'Proses AI dibatalkan. Isian yang sudah selesai tetap tersimpan di draf.' });
+      else if (task.type !== 'feedback') setFinished({ type: task.type, limited, readSheet: preTestGenerated.current });
       active.current = null;
       setBusy(false);
     }
@@ -184,11 +267,42 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
   function generatePreTest() {
     const { preTest, preTestSheet, cover } = latest.current;
     if (!preTestSheet?.file || !key || busy) return false;
-    if (hasPreTestContent(preTest) && !window.confirm('Ganti isian soal dan jawaban Pre-Test dengan hasil AI?')) return false;
+    const pending = preTestGenerated.current ? pendingPreTestQuestions(preTest) : [];
+    if (!pending.length && hasPreTestContent(preTest) && !window.confirm('Ganti isian soal dan jawaban Pre-Test dengan hasil AI?')) return false;
     const file = preTestSheet.file;
     void run({ type: 'pretest' }, 'Membaca lembar Pre-Test…', async (signal) => {
       const moduleDetails = await getModule(signal);
       signal.throwIfAborted();
+      if (pending.length) {
+        setStatus({ text: 'Melengkapi soal dan jawaban Pre-Test…' });
+        const targets = new Map<number, SoalItem>();
+        let context = 'Soal pada draf yang perlu dilengkapi dalam urutan laporan:\n';
+        for (const { item, number } of pending) {
+          const row = `\nNomor draf ${number}. ${item.pertanyaan.trim().slice(0, 4000)}`;
+          if (context.length + row.length > 12000 || targets.size >= 50) break;
+          targets.set(number, item);
+          context += row;
+        }
+        const result = await requestAi(fetchWithSession, 'pretest-retry', key, file, signal, {
+          context, moduleContext: moduleDetails?.context, draftNonce: getDraftNonce(),
+        });
+        signal.throwIfAborted();
+        const answers = new Map(result.answers.map((answer) => [targets.get(answer.number)?.id, answer]));
+        update((previous) => previous.preTestSheet?.file === file ? {
+          ...previous,
+          preTest: previous.preTest.map((item) => {
+            const result = answers.get(item.id);
+            if (!result || item.pertanyaan !== targets.get(result.number)?.pertanyaan) return item;
+            const pertanyaan = hasUnreadableQuestion(item.pertanyaan) && result.question && !hasUnreadableQuestion(result.question)
+              ? result.question : item.pertanyaan;
+            const analisis = needsPreTestAnswer(item) && !hasUnreadableQuestion(pertanyaan) && result.answer
+              ? result.answer : item.analisis;
+            return { ...item, pertanyaan, analisis };
+          }),
+        } : previous);
+        setStatus({ text: ['AI selesai mencoba melengkapi Pre-Test.', ...result.warnings].join(' ') });
+        return;
+      }
       setStatus({ text: 'Membaca lembar Pre-Test…' });
       const result = await requestAi(fetchWithSession, 'pretest', key, file, signal, {
         context: [cover.mata_praktikum, cover.materi].filter(Boolean).join('\n'),
@@ -208,6 +322,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
       update((previous) => previous.preTest === preTest && previous.preTestSheet?.file === file
         ? { ...previous, preTest: questions }
         : previous);
+      preTestGenerated.current = true;
       setStatus({ text: [`${questions.length} soal dan draf jawaban tersedia.`, ...result.warnings].join(' ') });
     });
     return true;
@@ -217,6 +332,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
     action: 'hasil' | 'posttest',
     jobs: T[],
     context: (job: T) => string,
+    sequence: (report: Report, job: T) => OrderedImage[],
     moduleContext: string,
     signal: AbortSignal,
     apply: (job: T, result: AiImageResult) => boolean,
@@ -224,18 +340,31 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
   ) {
     let completed = 0;
     const notes: string[] = [];
+    const applied = new Map<string, { job: T; report: Report; result: AiImageResult }>();
     for (const [index, job] of jobs.entries()) {
       signal.throwIfAborted();
+      const report = latest.current;
+      const images = sequence(report, job).map((image) => {
+        const saved = applied.get(image.id);
+        // The next request can start before the preceding caption is committed to the draft.
+        return saved && saved.report === report && sameImage(image, saved.job)
+          ? { ...image, title: image.title || saved.result.title, description: saved.result.description }
+          : image;
+      });
+      const position = images.findIndex((image) => sameImage(image, job) && image.description === job.previous);
+      if (position === -1) continue;
       setStatus({ text: `Memproses gambar ${index + 1} dari ${jobs.length}…` });
       try {
         const result = await requestAi(fetchWithSession, action, key, job.file, signal, {
-          context: context(job), moduleContext, draftNonce: getDraftNonce(),
+          context: context(job), moduleContext, draftNonce: getDraftNonce(), imageSequence: sequenceContext(images, position),
         });
         signal.throwIfAborted();
+        const beforeApply = latest.current;
         if (!apply(job, result)) {
           notes.push(`${job.label} berubah saat diproses.`);
           continue;
         }
+        applied.set(job.id, { job, report: beforeApply, result });
         completed += 1;
         if (result.needsReview) notes.push(`Periksa ${job.label}.`);
       } catch (error) {
@@ -303,7 +432,7 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
         setStatus({ text: fields?.text || 'Isian Hasil Praktikum sudah lengkap.', error: Boolean(fields?.text && !fields.filled) });
         return;
       }
-      await describe('hasil', jobs, () => '', moduleDetails.context, signal, (job, result) => {
+      await describe('hasil', jobs, () => '', hasilImages, moduleDetails.context, signal, (job, result) => {
         const matches = (item: Report['hasil']['screenshots'][number]) =>
           item.id === job.id && item.tipe === 'image' && item.file === job.file &&
           item.url === job.url && item.penjelasan_bawah === job.previous;
@@ -341,7 +470,10 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
     if (!jobs.length) return false;
     void run({ type: 'posttest' }, 'Menganalisis gambar Post-Test…', async (signal) => {
       const moduleDetails = await getModule(signal);
-      await describe('posttest', jobs, (job) => job.question, moduleDetails?.context ?? '', signal, (job, result) => {
+      await describe('posttest', jobs, (job) => job.question, (report, job) => {
+        const question = report.postTest.find((item) => item.id === job.questionId && item.pertanyaan === job.question);
+        return question ? postTestImages(question) : [];
+      }, moduleDetails?.context ?? '', signal, (job, result) => {
         const matchesQuestion = (item: SoalItem) =>
           item.id === job.questionId && item.pertanyaan === job.question;
         const matchesImage = (item: ReturnType<typeof getPostAnswerItems>[number]) =>
@@ -403,6 +535,9 @@ export function useReportAi(enabled: boolean, key: string, moduleFile: File | nu
 
   return {
     hasKey: Boolean(key), busy, status, paused: Boolean(pausedTask), cancel, resume,
+    incomplete: finished ? incompleteMessage(data, finished) : '',
+    incompleteSection: finished?.type,
+    dismissIncomplete: () => setFinished(null),
     hasFeedbackSource: (note: string) => Boolean(moduleFile || feedbackContext(data, note)),
     generatePreTest, generateHasil, generatePostTest, generateFeedback,
   };

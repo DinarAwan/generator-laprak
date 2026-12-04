@@ -10,12 +10,12 @@ import DaftarTab from '@/components/tabs/DaftarTab';
 import FeedbackTab from '@/components/tabs/FeedbackTab';
 import { useReportAi } from '@/lib/useReportAi';
 import type { UpdateReport } from '@/lib/useReportAi';
-import { BookOpen, FlaskConical, BarChart3, ClipboardCheck, LayoutList, MessageSquareText } from 'lucide-react';
+import { BookOpen, FlaskConical, BarChart3, ClipboardCheck, LayoutList, MessageSquareText, TriangleAlert, X } from 'lucide-react';
 
 interface FormPanelProps {
   data: LaprakFormData;
   activeTab: ReportTabId;
-  onTabChange: (tab: ReportTabId) => void;
+  onTabChange: (tab: ReportTabId, trigger: HTMLElement) => void;
   onChange: (data: LaprakFormData) => void;
   aiMode: boolean;
   aiKey: string;
@@ -73,7 +73,7 @@ export default function FormPanel({ data, activeTab, onTabChange, onChange, aiMo
           return (
             <button
               key={tab.id}
-              onClick={() => onTabChange(tab.id)}
+              onClick={(event) => onTabChange(tab.id, event.currentTarget)}
               aria-pressed={isActive}
               className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 transition-all ${
                 tab.id === 'daftar' ? 'whitespace-pre-line' : 'whitespace-nowrap'
@@ -102,6 +102,19 @@ export default function FormPanel({ data, activeTab, onTabChange, onChange, aiMo
               <button type="button" onClick={() => ai.resume(feedbackNote)} disabled={!ai.hasKey} className="rounded-md bg-purple-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-purple-700 disabled:opacity-50">Lanjutkan proses</button>
             </div>
           )}
+        </div>
+      )}
+
+      {aiMode && ai.incomplete && (
+        <div className="report-ai-notice dashboard-chrome no-print pointer-events-none visible fixed z-30 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900 shadow-lg sm:p-4">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-amber-700" />
+          <div role="status" aria-atomic="true" className="min-w-0 flex-1">
+            {ai.incompleteSection !== 'pretest' && <p className="text-sm font-semibold">AI belum selesai mengisi</p>}
+            <p className={ai.incompleteSection === 'pretest' ? 'text-sm font-semibold leading-snug' : 'mt-1 text-sm leading-snug'}>{ai.incomplete}</p>
+          </div>
+          <button type="button" aria-label="Tutup pemberitahuan AI" onClick={ai.dismissIncomplete} className="pointer-events-auto grid size-8 shrink-0 place-items-center rounded-md hover:bg-amber-100 focus-visible:outline-2">
+            <X aria-hidden="true" className="size-4" />
+          </button>
         </div>
       )}
 

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { verifyReportAccess } from '@/lib/reportAuth';
-import { AI_IMAGE_TYPES, isGeminiKey, MAX_AI_FILE_SIZE, normalizeGeminiKey, REPORT_AI_MODEL } from '@/lib/reportAi';
+import { AI_IMAGE_TYPES, isGeminiKey, MAX_AI_FILE_SIZE, MAX_IMAGE_SEQUENCE_LENGTH, normalizeGeminiKey, REPORT_AI_MODEL, UNREADABLE_PRETEST } from '@/lib/reportAi';
 import type { AiAction, AiResults } from '@/lib/reportAi';
 import { reportTextLines } from '@/lib/reportText';
 
@@ -35,7 +35,7 @@ const feedbackWritingStyle = [
 ].join('\n');
 const actions = {
   pretest: {
-    instruction: 'Transkripsikan soal dari foto sesuai urutan sumber. Nomor urut asli hanya untuk pengurutan, tanpa ditulis ulang dalam question. Jangan ubah isi soal atau membuat soal tambahan. Beri jawaban ringkas dalam Bahasa Indonesia dengan memanfaatkan ringkasan modul jika relevan. Foto tetap menjadi sumber teks soal. Jika sebagian soal tidak terbaca, tandai dengan [bagian tidak terbaca]. Jika tidak bisa dijawab tanpa informasi tambahan, kosongkan answer dan jelaskan pada warnings. Jika tidak ada soal yang terbaca, gunakan array questions kosong.',
+    instruction: `Transkripsikan soal dari foto sesuai urutan sumber. Nomor urut asli hanya untuk pengurutan, tanpa ditulis ulang dalam question. Jangan ubah isi soal atau membuat soal tambahan. Beri jawaban ringkas dalam Bahasa Indonesia dengan memanfaatkan ringkasan modul jika relevan. Foto tetap menjadi sumber teks soal. Jika sebuah soal terlihat tetapi teksnya tidak terbaca, pertahankan posisinya dan tandai teks yang tidak terbaca dengan ${UNREADABLE_PRETEST}. Jika tidak bisa dijawab tanpa informasi tambahan, kosongkan answer dan jelaskan pada warnings. Jika tidak ada soal yang dapat dikenali, gunakan array questions kosong.`,
     schema: {
       type: 'object',
       properties: {
@@ -50,6 +50,24 @@ const actions = {
         warnings: textListSchema,
       },
       required: ['questions', 'warnings'],
+    },
+  },
+  'pretest-retry': {
+    instruction: `Lengkapi hanya baris Pre-Test yang diminta. Gunakan nomor draf yang diberikan persis seperti aslinya pada number. Jika teks soal sudah lengkap di draf, gunakan teks tersebut untuk menjawab dan biarkan question kosong. Jika teks mengandung ${UNREADABLE_PRETEST}, transkripsikan teks lengkap dari foto pada question hanya jika terbaca dengan pasti. Gunakan foto dan modul sebagai rujukan untuk menulis jawaban dalam Bahasa Indonesia. Kosongkan answer dan beri peringatan jika informasi untuk menjawab belum cukup.`,
+    schema: {
+      type: 'object',
+      properties: {
+        answers: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { number: { type: 'integer' }, question: stringSchema, answer: stringSchema },
+            required: ['number', 'question', 'answer'],
+          },
+        },
+        warnings: textListSchema,
+      },
+      required: ['answers', 'warnings'],
     },
   },
   module: {
@@ -121,11 +139,25 @@ function parseResult(action: AiAction, value: unknown): AiResults[AiAction] {
     }
     const questions = result.questions.map((entry: unknown) => {
       const item = record(entry);
-      const question = resultText(item.question, 4000);
-      if (!question) throw new AiError(502, 'Gemini mengembalikan soal kosong. Coba ulangi.');
-      return { question, answer: resultText(item.answer, 12000) };
+      const question = resultText(item.question, 4000) || UNREADABLE_PRETEST;
+      const answer = resultText(item.answer, 12000);
+      return { question, answer: question === UNREADABLE_PRETEST ? '' : answer };
     });
     return { questions, warnings: result.warnings.map((warning: unknown) => resultText(warning, 1000)) };
+  }
+  if (action === 'pretest-retry') {
+    if (!Array.isArray(result.answers) || result.answers.length > 50 ||
+        !Array.isArray(result.warnings) || result.warnings.length > 50) {
+      throw new AiError(502, 'Format lanjutan Pre-Test dari Gemini tidak sesuai. Coba ulangi.');
+    }
+    const answers = result.answers.map((entry: unknown) => {
+      const { number, question, answer } = record(entry);
+      if (typeof number !== 'number' || !Number.isSafeInteger(number) || number < 1) {
+        throw new AiError(502, 'Nomor soal Pre-Test dari Gemini tidak valid. Coba ulangi.');
+      }
+      return { number, question: resultText(question, 4000), answer: resultText(answer, 12000) };
+    });
+    return { answers, warnings: result.warnings.map((warning: unknown) => resultText(warning, 1000)) };
   }
   if (action === 'module') {
     const context = resultText(result.context, 12000);
@@ -201,13 +233,15 @@ function validFileSignature(bytes: Buffer, mime: string) {
 
 async function generate(
   request: Request, action: AiAction, apiKey: string, file: File | null, context: string, moduleContext: string,
-  { userId, draftNonce }: { userId: string; draftNonce: string | null },
+  { userId, draftNonce, imageSequence }: { userId: string; draftNonce: string | null; imageSequence: string },
 ) {
   const contextLabel = action === 'posttest' ? 'Pertanyaan Post-Test untuk gambar ini' : 'Konteks soal atau materi';
   const prompt = [
     actions[action].instruction,
+    imageSequence && 'Ikuti posisi gambar dalam urutan laporan. Untuk gambar pertama, langsung jelaskan tahap yang terlihat sebagai pembuka. Untuk gambar berikutnya, sambungkan dengan langkah atau hasil sebelumnya jika ada kaitan yang didukung gambar atau konteks. Jika beberapa gambar sebelumnya belum punya penjelasan, jangan menebak isi atau kejadian yang terlewat. Fokus pada informasi baru dan hindari mengulang pembuka. Jangan mengasumsikan urutan laporan selalu sama dengan urutan kejadian. Jika ini gambar terakhir, jelaskan hasil terakhir yang terlihat tanpa membuat kesimpulan yang belum didukung.',
     context && `${contextLabel}:\n${context}`,
     moduleContext && `Ringkasan modul pertemuan:\n${moduleContext}`,
+    imageSequence && `Urutan dokumentasi dan konteks gambar sebelumnya:\n${imageSequence}`,
   ].filter(Boolean).join('\n\n');
   const textPart = { text: prompt };
   const parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[] = [textPart];
@@ -241,7 +275,7 @@ async function generate(
         ...(variation && { seed: variation.readUInt32BE(0) & 0x7fffffff }),
         responseMimeType: 'application/json',
         responseJsonSchema: config.schema,
-        maxOutputTokens: action === 'pretest' ? 8192 : action === 'module' ? 4096 : 2048,
+        maxOutputTokens: action === 'pretest' || action === 'pretest-retry' ? 8192 : action === 'module' ? 4096 : 2048,
         thinkingConfig: { thinkingLevel: 'LOW' },
       },
     }),
@@ -294,18 +328,23 @@ export async function POST(request: Request) {
     }
     const context = form.get('context') ?? '';
     const moduleContext = form.get('moduleContext') ?? '';
+    const imageSequence = form.get('imageSequence') ?? '';
+    if (typeof imageSequence !== 'string' || imageSequence.length > MAX_IMAGE_SEQUENCE_LENGTH ||
+        (imageSequence && type !== 'hasil' && type !== 'posttest')) {
+      throw new AiError(400, 'Urutan gambar tidak valid. Coba mulai proses lagi.');
+    }
     const draftNonce = form.get('draftNonce');
     if (draftNonce !== null && (typeof draftNonce !== 'string' || !DRAFT_NONCE_PATTERN.test(draftNonce))) {
       throw new AiError(400, 'Permintaan AI tidak valid. Coba mulai proses lagi.');
     }
     if (typeof context !== 'string' || context.length > 12000 ||
         typeof moduleContext !== 'string' || moduleContext.length > 12000 ||
-        (type === 'hasil' && !moduleContext.trim()) || (type === 'posttest' && !context.trim()) ||
+        (type === 'hasil' && !moduleContext.trim()) || ((type === 'posttest' || type === 'pretest-retry') && !context.trim()) ||
         (type === 'feedback' && !context.trim() && !moduleContext.trim())) {
       throw new AiError(400, 'Isi konteks modul atau pertanyaan terlebih dahulu.');
     }
     const file = type === 'feedback' ? null : checkMedia(form.get('file'), type);
-    const result = await generate(request, type, key, file, context, moduleContext, { userId: access.userId, draftNonce });
+    const result = await generate(request, type, key, file, context, moduleContext, { userId: access.userId, draftNonce, imageSequence });
     return Response.json(result, { headers });
   } catch (error) {
     if (error instanceof AiError) return Response.json({ error: error.message }, { status: error.status, headers });
