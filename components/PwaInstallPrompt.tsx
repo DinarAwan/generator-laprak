@@ -1,7 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { useAuth } from '@/components/AuthProvider';
 import { useDashboardTheme } from '@/lib/dashboardTheme';
 import iconPack from '@/public/pwa/favicon-for-app/manifest.json';
 
@@ -11,7 +13,26 @@ interface BrowserInstallEvent extends Event {
 }
 
 type ManualInstall = 'ios' | 'android' | 'desktop';
+const offerKey = 'auto-laprak-pwa-install-offered';
 const dismissedKey = 'auto-laprak-pwa-install-dismissed';
+let offeredThisVisit = false;
+
+function alreadyOffered() {
+  try {
+    return offeredThisVisit || localStorage.getItem(offerKey) === '1' || localStorage.getItem(dismissedKey) === '1';
+  } catch {
+    return offeredThisVisit;
+  }
+}
+
+function rememberOffer() {
+  offeredThisVisit = true;
+  try {
+    localStorage.setItem(offerKey, '1');
+  } catch {
+    // Keep the offer dismissed for this visit when browser storage is blocked.
+  }
+}
 
 const installSteps: Record<ManualInstall, string> = {
   ios: `Buka ${iconPack.short_name} di Safari. Ketuk Bagikan, lalu pilih Tambahkan ke Layar Utama. Aktifkan Buka sebagai App Web jika tersedia, lalu ketuk Tambah.`,
@@ -31,23 +52,10 @@ function isInstalled() {
 }
 
 export default function PwaInstallPrompt() {
-  const [theme] = useDashboardTheme();
-  const [method, setMethod] = useState<'browser' | ManualInstall | null>(null);
-  const [showSteps, setShowSteps] = useState(false);
-  const [prompting, setPrompting] = useState(false);
-  const deferred = useRef<BrowserInstallEvent | null>(null);
-  const dismissed = useRef(false);
-
-  const dismiss = useCallback(() => {
-    dismissed.current = true;
-    deferred.current = null;
-    setMethod(null);
-    try {
-      localStorage.setItem(dismissedKey, '1');
-    } catch {
-      // Keep the choice for this visit if browser storage is blocked.
-    }
-  }, []);
+  const { user, loading } = useAuth();
+  const pathname = usePathname();
+  const [browserPrompt, setBrowserPrompt] = useState<BrowserInstallEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
     if (!window.isSecureContext) return;
@@ -55,43 +63,61 @@ export default function PwaInstallPrompt() {
       void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
     }
 
-    try {
-      dismissed.current = localStorage.getItem(dismissedKey) === '1';
-    } catch {
-      // The install offer still works without persistent storage.
-    }
-
     const onPrompt = (event: Event) => {
       event.preventDefault();
-      if (dismissed.current || isInstalled()) return;
-      deferred.current = event as BrowserInstallEvent;
-      setMethod('browser');
+      if (!isInstalled()) setBrowserPrompt(event as BrowserInstallEvent);
     };
-
-    const manual = mobileInstallMethod();
-    const timer = manual && !dismissed.current && !isInstalled()
-      ? window.setTimeout(() => {
-        if (!dismissed.current && !isInstalled()) setMethod((current) => current ?? manual);
-      }, 1500)
-      : undefined;
+    const onInstalled = () => {
+      rememberOffer();
+      setInstalled(true);
+      setBrowserPrompt(null);
+    };
 
     window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', dismiss);
+    window.addEventListener('appinstalled', onInstalled);
     return () => {
-      window.clearTimeout(timer);
       window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', dismiss);
+      window.removeEventListener('appinstalled', onInstalled);
     };
-  }, [dismiss]);
+  }, []);
+
+  return pathname === '/login' && !loading && !user && !installed
+    ? <InstallOffer browserPrompt={browserPrompt} /> : null;
+}
+
+function InstallOffer({ browserPrompt }: { browserPrompt: BrowserInstallEvent | null }) {
+  const [theme] = useDashboardTheme();
+  const [method, setMethod] = useState<'browser' | ManualInstall | null>(null);
+  const [showSteps, setShowSteps] = useState(false);
+  const [prompting, setPrompting] = useState(false);
+  const opened = useRef(false);
+  const dismissed = useRef(false);
+
+  useEffect(() => {
+    if (showSteps || prompting || !window.isSecureContext || isInstalled() || (!opened.current && alreadyOffered())) return;
+    const available = browserPrompt ? 'browser' : mobileInstallMethod();
+    if (!available) return;
+    const timer = window.setTimeout(() => {
+      if (dismissed.current || isInstalled() || (!opened.current && alreadyOffered())) return;
+      opened.current = true;
+      rememberOffer();
+      setMethod(available);
+    }, browserPrompt ? 0 : 1500);
+    return () => window.clearTimeout(timer);
+  }, [browserPrompt, showSteps, prompting]);
+
+  function dismiss() {
+    dismissed.current = true;
+    setMethod(null);
+  }
 
   async function install() {
-    const event = deferred.current;
+    const event = method === 'browser' ? browserPrompt : null;
     if (!event) {
       setShowSteps(true);
       return;
     }
 
-    deferred.current = null;
     setPrompting(true);
     try {
       await event.prompt();
