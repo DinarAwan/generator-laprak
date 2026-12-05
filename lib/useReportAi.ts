@@ -134,7 +134,7 @@ function incompleteMessage(report: Report, finished: FinishedTask) {
   if (finished.type === 'pretest') {
     if (!report.preTestSheet?.file) return '';
     return !finished.readSheet || pendingPreTestQuestions(report.preTest).length
-      ? 'Cek preview pretetst jika ada yg tidak sesuai edit manual cuy' : '';
+      ? 'Cek dulu cuy kalo belom bisa/ga sesuai pencet generate lagi! tulisanlu jelek soalnya :)' : '';
   }
   const retry = `Klik “Isi semua penjelasan kosong” lagi untuk melanjutkan.${wait}`;
   if (finished.type === 'hasil') {
